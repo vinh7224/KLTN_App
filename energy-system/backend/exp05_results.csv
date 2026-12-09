@@ -1,0 +1,8 @@
+=== SUMMARY METRICS (EXP-05 / MT6) ===
+Metric,N,Median (ms),P95 (ms),Rate (%)
+Telemetry Display Latency,0,N/A,N/A,
+Alert Display Latency,0,N/A,N/A,
+Contact Verification Match Rate,24,,,100.00
+
+=== RAW CLIENT ACK LOGS ===
+id,record_id,kind,t_database_commit_utc,t_dashboard_first_visible_utc,latency_ms,created_at

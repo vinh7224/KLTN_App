@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { store } from "@/lib/storage";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMonitor } from "@/lib/monitor";
 
@@ -15,7 +16,13 @@ export interface LiveTelemetry {
   e?: number;
   f?: number;
   pf?: number;
+  flag?: number;
+  is_valid?: number;
   relay_state?: number;
+  record_id?: string;
+  t_database_commit_utc?: number;
+  last_seen_utc?: number;
+  exp05_enabled?: boolean;
   server_ts?: number;
   latencyMs: number | null;
   stale: boolean;
@@ -27,6 +34,7 @@ export interface LiveContextValue {
   connected: boolean;
   data: LiveTelemetry | null;
   latencyMs: number | null;
+  lastSeenUtc: number | null;
   stale: boolean;
   reconnect: () => void;
 }
@@ -37,6 +45,7 @@ const LiveContext = createContext<LiveContextValue>({
   connected: false,
   data: null,
   latencyMs: null,
+  lastSeenUtc: null,
   stale: false,
   reconnect: () => {},
 });
@@ -51,7 +60,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const backoffRef = useRef<number>(1000); // 1s -> 2s -> 4s -> ... -> max 15s
+  const backoffRef = useRef<number>(1000);
+  const ackedRecordsRef = useRef<Set<string>>(new Set());
   const isEnabledRef = useRef(enabled);
   isEnabledRef.current = enabled;
   const tokenRef = useRef(token);
@@ -97,7 +107,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       ws.onopen = () => {
         if (wsRef.current === ws && isEnabledRef.current) {
           setConnected(true);
-          backoffRef.current = 1000; // Reset backoff on success
+          backoffRef.current = 1000;
         } else {
           try {
             ws.close();
@@ -111,24 +121,58 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           const raw = JSON.parse(e.data);
           if (raw && typeof raw === "object") {
             const currentNow = Date.now();
+            // Chỉ cập nhật chỉ số khi bản ghi hợp lệ (is_valid === 1 hoặc flag === 0)
+            const isValidRecord = raw.is_valid === 1 || (raw.is_valid === undefined && raw.flag === 0);
+            if (!isValidRecord) {
+              return;
+            }
+
             const serverTs = raw.server_ts ? Number(raw.server_ts) : currentNow / 1000;
             const latency = Math.max(0, Math.round(currentNow - serverTs * 1000));
-            const devTs = raw.ts ? Number(raw.ts) : serverTs;
-            const isStale = currentNow / 1000 - devTs > 5;
+            const lastSeenMs = raw.last_seen_utc
+              ? Number(raw.last_seen_utc)
+              : raw.ts
+              ? Number(raw.ts) * 1000
+              : currentNow;
+            const isStale = currentNow - lastSeenMs > 5000;
 
             const hasMetrics = raw.p != null || raw.v != null || raw.i != null || raw.ts != null;
             if (hasMetrics) {
               setTelemetry({
                 ...raw,
+                is_valid: 1,
+                last_seen_utc: lastSeenMs,
                 latencyMs: latency,
                 stale: isStale,
               });
-            } else {
-              setTelemetry(null);
+
+              // EXP-05: Gửi client-ack khi hiển thị bản ghi mới lần đầu tiên (nếu bật cờ)
+              if (
+                raw.exp05_enabled &&
+                raw.record_id &&
+                raw.t_database_commit_utc &&
+                !ackedRecordsRef.current.has(raw.record_id)
+              ) {
+                ackedRecordsRef.current.add(raw.record_id);
+                if (ackedRecordsRef.current.size > 500) {
+                  const firstKey = ackedRecordsRef.current.values().next().value;
+                  if (firstKey) ackedRecordsRef.current.delete(firstKey);
+                }
+                const firstVisibleUtc = Date.now();
+                api("/api/metrics/client-ack", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    record_id: raw.record_id,
+                    kind: "telemetry",
+                    t_database_commit_utc: Number(raw.t_database_commit_utc),
+                    t_dashboard_first_visible_utc: firstVisibleUtc,
+                  }),
+                }).catch(() => {});
+              }
             }
           }
         } catch {
-          // Ignore corrupt JSON packets gracefully without crash
+          // Ignore invalid JSON gracefully
         }
       };
 
@@ -145,7 +189,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           if (isEnabledRef.current && tokenRef.current) {
             if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
             const delay = backoffRef.current;
-            backoffRef.current = Math.min(15000, delay * 2); // Exponential backoff up to 15s
+            backoffRef.current = Math.min(15000, delay * 2);
             reconnectTimerRef.current = setTimeout(() => {
               connect();
             }, delay);
@@ -165,7 +209,6 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     }
   }, [cleanup]);
 
-  // Handle lifecycle and token/enabled changes
   useEffect(() => {
     if (enabled && token) {
       backoffRef.current = 1000;
@@ -181,9 +224,9 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     }
   }, [enabled, token, connect, cleanup]);
 
-  // Evaluate stale status continuously (if device timestamp is > 5s behind wall-clock time)
+  const lastSeenUtc = telemetry?.last_seen_utc ?? null;
   const isDataStale = telemetry
-    ? !telemetry.ts || now / 1000 - telemetry.ts > 5
+    ? !lastSeenUtc || now - lastSeenUtc > 5000
     : false;
 
   const data = telemetry
@@ -199,6 +242,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     connected,
     data,
     latencyMs: data?.latencyMs ?? null,
+    lastSeenUtc,
     stale: isDataStale,
     reconnect: () => {
       backoffRef.current = 1000;

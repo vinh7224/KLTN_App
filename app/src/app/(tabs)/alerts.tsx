@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   FlatList,
   ScrollView,
@@ -37,6 +37,7 @@ const KIND_NAMES: Record<string, KindInfo> = {
   over_forecast: { label: "Nghi quên tắt thiết bị", severity: "warning", unit: "W" },
   night_load: { label: "Tiêu thụ bất thường ban đêm", severity: "warning", unit: "W" },
   relay_cmd: { label: "Lệnh rơ-le", severity: "info", unit: "" },
+  contact_mismatch: { label: "Lỗi tiếp điểm rơ-le", severity: "danger", unit: "" },
 };
 
 const FILTERS = [
@@ -69,6 +70,27 @@ export default function Alerts() {
     enabled: enabled,
     refetchInterval: enabled ? refresh : false,
   });
+
+  // EXP-05: Gửi client-ack khi hiển thị sự kiện cảnh báo mới lần đầu tiên
+  const ackedAlertsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!enabled || !data || data.length === 0) return;
+    const firstVisibleUtc = Date.now();
+    for (const ev of data) {
+      if (ev.exp05_enabled && ev.record_id && ev.t_database_commit_utc && !ackedAlertsRef.current.has(ev.record_id)) {
+        ackedAlertsRef.current.add(ev.record_id);
+        api("/api/metrics/client-ack", {
+          method: "POST",
+          body: JSON.stringify({
+            record_id: ev.record_id,
+            kind: "alert",
+            t_database_commit_utc: Number(ev.t_database_commit_utc),
+            t_dashboard_first_visible_utc: firstVisibleUtc,
+          }),
+        }).catch(() => {});
+      }
+    }
+  }, [data, enabled]);
 
   // Calculate statistics from backend data
   const stats = useMemo(() => {

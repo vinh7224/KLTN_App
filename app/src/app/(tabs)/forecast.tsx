@@ -82,6 +82,16 @@ export default function Forecast() {
     [fcXgb.data]
   );
 
+  const xgbMetric = useMemo(
+    () => (mt.data ?? []).find((m) => m.model === "xgboost") ?? (mt.data ?? [])[0] ?? null,
+    [mt.data]
+  );
+
+  const forecastActualPoints = useMemo(() => {
+    const rows = (fcXgb.data ?? []).filter((d) => d.actual_power_w != null);
+    return rows.map((d) => ({ slot: d.slot, value: d.actual_power_w }));
+  }, [fcXgb.data]);
+
   const naivePoints = useMemo(
     () => (fcNaive.data ?? []).map((d) => ({ slot: d.slot, value: d.p_hat ?? 0 })),
     [fcNaive.data]
@@ -286,6 +296,15 @@ export default function Forecast() {
                 secondaryInfo="Khung 15 phút"
                 status={xgbPoints.length >= 96 ? "good" : "warning"}
               />
+
+              <StatCard
+                label="Sai số WAPE (Test)"
+                value={xgbMetric?.wape ?? null}
+                unit="%"
+                digits={2}
+                secondaryInfo={xgbMetric ? `Mô hình ${xgbMetric.model}` : "Chờ đánh giá"}
+                status={xgbMetric?.wape != null && xgbMetric.wape <= 15 ? "good" : "normal"}
+              />
             </View>
 
             {/* TAB SELECTOR */}
@@ -404,6 +423,28 @@ export default function Forecast() {
               </FuturisticCard>
             )}
 
+            {/* FORECAST VS ACTUAL COMPARISON CHART (WHEN ACTUALS EXIST FOR FORECAST SLOTS) */}
+            {activeTab === "chart" && forecastActualPoints.length > 0 && (
+              <FuturisticCard
+                title="Đối chiếu Dự báo vs. Thực tế (Khung 15 phút đã qua)"
+                subtitle={`So sánh ${forecastActualPoints.length} khung giờ đã có dữ liệu thực đo (actual_power_w) với dự báo XGBoost`}
+              >
+                <PowerChart
+                  points={forecastActualPoints}
+                  color={colors.accent}
+                  points2={xgbPoints.slice(0, forecastActualPoints.length)}
+                  color2={colors.primary}
+                  strokeDashArray2={[6, 4]}
+                  legend={[
+                    { label: "Thực tế (actual_power_w)", color: colors.accent, style: "solid" },
+                    { label: "Dự báo XGBoost", color: colors.primary, style: "dashed" },
+                  ]}
+                  height={190}
+                  unit=" W"
+                />
+              </FuturisticCard>
+            )}
+
             {/* 96 STEPS TABLE TAB */}
             {activeTab === "steps" && (
               <FuturisticCard
@@ -432,6 +473,14 @@ export default function Forecast() {
                         ]}
                       >
                         XGBOOST (W)
+                      </Text>
+                      <Text
+                        style={[
+                          styles.th,
+                          { flex: 2, textAlign: "right", color: colors.textSecondary },
+                        ]}
+                      >
+                        THỰC TẾ (W)
                       </Text>
                       <Text
                         style={[
@@ -477,6 +526,15 @@ export default function Forecast() {
                             ]}
                           >
                             {row.p_hat?.toFixed(1) ?? "--"} W
+                          </Text>
+                          <Text
+                            style={[
+                              styles.td,
+                              styles.tdMono,
+                              { flex: 2, textAlign: "right", color: colors.accent },
+                            ]}
+                          >
+                            {row.actual_power_w != null ? `${row.actual_power_w.toFixed(1)} W` : "--"}
                           </Text>
                           <Text
                             style={[
@@ -548,7 +606,15 @@ export default function Forecast() {
                           </View>
                           <View style={styles.scorecardItem}>
                             <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                              sMAPE (Sai số %)
+                              WAPE (Sai số trọng số)
+                            </Text>
+                            <Text style={[styles.metricVal, { color: colors.accent }]}>
+                              {m.wape != null ? `${m.wape.toFixed(2)}%` : "--"}
+                            </Text>
+                          </View>
+                          <View style={styles.scorecardItem}>
+                            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
+                              sMAPE (Bổ sung)
                             </Text>
                             <Text style={[styles.metricVal, { color: colors.text }]}>
                               {m.smape?.toFixed(2) ?? "--"}%

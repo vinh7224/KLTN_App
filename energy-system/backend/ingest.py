@@ -61,19 +61,36 @@ def trigger_event(dev: str, kind: str, value: float, threshold: float):
     print(f"⚠️ [ALERT] Thiết bị {dev}: {kind} = {value} (ngưỡng: {threshold})")
 
 
+def get_device_thresholds(dev: str):
+    """Đọc ngưỡng bảo vệ từ bảng device_config (mặc định: 200-245V, 10A, 2000W)"""
+    row = db.execute(
+        "SELECT v_min, v_max, i_max, p_max FROM device_config WHERE device_id = ?",
+        (dev,),
+    ).fetchone()
+    if row:
+        return (
+            float(row["v_min"]),
+            float(row["v_max"]),
+            float(row["i_max"]),
+            float(row["p_max"]),
+        )
+    return (200.0, 245.0, 10.0, 2000.0)
+
+
 def check_thresholds(dev: str, v: float, i: float, p: float):
     """Kiểm tra các ngưỡng cảnh báo chỉ áp dụng cho mẫu có flag = 0"""
-    # 1. Quá công suất (> 2000 W)
-    if p > 2000.0:
-        trigger_event(dev, "over_power", float(p), 2000.0)
-    # 2. Quá dòng (> 10 A)
-    if i > 10.0:
-        trigger_event(dev, "over_current", float(i), 10.0)
-    # 3. Điện áp ngoài khoảng [200, 245] V
-    if v < 200.0:
-        trigger_event(dev, "voltage", float(v), 200.0)
-    elif v > 245.0:
-        trigger_event(dev, "voltage", float(v), 245.0)
+    v_min, v_max, i_max, p_max = get_device_thresholds(dev)
+    # 1. Quá công suất
+    if p > p_max:
+        trigger_event(dev, "over_power", float(p), p_max)
+    # 2. Quá dòng
+    if i > i_max:
+        trigger_event(dev, "over_current", float(i), i_max)
+    # 3. Điện áp ngoài khoảng [v_min, v_max]
+    if v < v_min:
+        trigger_event(dev, "voltage", float(v), v_min)
+    elif v > v_max:
+        trigger_event(dev, "voltage", float(v), v_max)
 
 
 def handle_telemetry(payload_str: str, topic: str, now: float):
@@ -129,16 +146,19 @@ def handle_telemetry(payload_str: str, topic: str, now: float):
     e = float(d.get("e", 0.0))
     f = float(d.get("f", 0.0))
     pf = float(d.get("pf", 0.0))
+    relay_state = d.get("relay_state")
+    if relay_state is not None:
+        relay_state = int(bool(relay_state))
 
     flag = 0 if is_valid_telemetry(v, i, p, f) else 1
 
     cur = db.execute(
         """
         INSERT OR IGNORE INTO clean_samples
-        (device_id, boot, seq, ts, v, i, p, e, f, pf, flag, recv_ts)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (device_id, boot, seq, ts, v, i, p, e, f, pf, flag, recv_ts, relay_state)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (dev, boot, seq, ts, v, i, p, e, f, pf, flag, now),
+        (dev, boot, seq, ts, v, i, p, e, f, pf, flag, now, relay_state),
     )
 
     if cur.rowcount == 0:
@@ -175,16 +195,36 @@ def handle_relay_state(payload_str: str, now: float):
     cmd_on = bool(d.get("cmd_on"))
     feedback = bool(d.get("feedback"))
     verified = 1 if (feedback == cmd_on) else 0
+    commanded_str = "ON" if cmd_on else "OFF"
+    verified_str = "ON" if feedback else "OFF"
     now_int = int(now)
 
     db.execute(
         """
         UPDATE events
-        SET cmd_acked_at = ?, verified = ?
+        SET cmd_acked_at = ?,
+            verified = ?,
+            commanded_state = COALESCE(commanded_state, ?),
+            verified_contact_state = ?
         WHERE cmd_id = ? AND cmd_acked_at IS NULL
         """,
-        (now_int, verified, cmd_id),
+        (now_int, verified, commanded_str, verified_str, cmd_id),
     )
+    if verified == 0:
+        db.execute(
+            """
+            INSERT INTO events (device_id, kind, value, detected_at, cmd_id, verified, commanded_state, verified_contact_state, note)
+            VALUES (?, 'contact_mismatch', 0.0, ?, ?, 0, ?, ?, ?)
+            """,
+            (
+                DEVICE_ID,
+                now_int,
+                cmd_id,
+                commanded_str,
+                verified_str,
+                f"Cảnh báo kẹt tiếp điểm / lỗi phần cứng: Lệnh={commanded_str}, Tiếp điểm={verified_str}",
+            ),
+        )
     db.commit()
     print(f"🔌 [Relay State] Lệnh {cmd_id}: cmd_on={cmd_on}, feedback={feedback}, verified={verified}")
 

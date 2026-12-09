@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, useWindowDimensions, Platform } from "react-nat
 import { LineChart } from "react-native-gifted-charts";
 import { useAppTheme } from "@/lib/theme-context";
 
-export type Pt = { slot: number; value: number; label?: string };
+export type Pt = { slot: number; value: number | null; label?: string };
 
 export interface LegendItem {
   label: string;
@@ -25,7 +25,6 @@ interface PowerChartProps {
   unit?: string;
   showPeak?: boolean;
   legend?: LegendItem[];
-  // If true, stitches points (past 24h) and points2/3 (forecast 24h) along a continuous 48h timeline
   isContinuous48h?: boolean;
 }
 
@@ -41,7 +40,6 @@ export function PowerChart({
   maxValue,
   height = 200,
   unit = " W",
-  showPeak = false,
   legend,
   isContinuous48h = false,
 }: PowerChartProps) {
@@ -51,19 +49,19 @@ export function PowerChart({
   const line2Color = color2 || colors.primary;
   const line3Color = color3 || colors.warning;
 
-  // Responsive width calculation
   const chartWidth = useMemo(() => {
     const containerMax = Math.min(width, 1100);
     return Math.max(260, containerMax - 88);
   }, [width]);
 
-  // Compute peak, average, and clean formatted data
   const {
     peak,
     avg,
+    hasAnyValid,
     chartData,
     chartData2,
     chartData3,
+    lineSegments1,
     endIndex1,
     startIndex2,
     endIndex2,
@@ -74,9 +72,11 @@ export function PowerChart({
       return {
         peak: 0,
         avg: 0,
+        hasAnyValid: false,
         chartData: [],
         chartData2: undefined,
         chartData3: undefined,
+        lineSegments1: undefined,
         endIndex1: undefined,
         startIndex2: undefined,
         endIndex2: undefined,
@@ -91,40 +91,40 @@ export function PowerChart({
     if (isContinuous48h && points2 && points2.length > 0) {
       let maxVal = -Infinity;
       let sum = 0;
+      let validCnt = 0;
 
       for (const p of points) {
-        if (p.value > maxVal) maxVal = p.value;
-        sum += p.value;
+        if (p.value != null) {
+          if (p.value > maxVal) maxVal = p.value;
+          sum += p.value;
+          validCnt++;
+        }
       }
       for (const p of points2) {
-        if (p.value > maxVal) maxVal = p.value;
+        if (p.value != null && p.value > maxVal) maxVal = p.value;
       }
       if (points3) {
         for (const p of points3) {
-          if (p.value > maxVal) maxVal = p.value;
+          if (p.value != null && p.value > maxVal) maxVal = p.value;
         }
       }
 
-      const calculatedAvg = sum / points.length;
+      const calculatedAvg = validCnt > 0 ? sum / validCnt : 0;
 
-      // Downsample past and future consistently
       const stepPast = points.length > 96 ? Math.ceil(points.length / 48) : 1;
       const sampledPast = stepPast > 1 ? points.filter((_, idx) => idx % stepPast === 0) : points;
 
       const stepFut = points2.length > 96 ? Math.ceil(points2.length / 48) : 1;
       const sampledFut2 = stepFut > 1 ? points2.filter((_, idx) => idx % stepFut === 0) : points2;
 
-      // Anchor point: duplicate the last past point as the first forecast point for seamless continuity
-      const anchorPoint = sampledPast[sampledPast.length - 1];
+      const validPastPoints = sampledPast.filter((p) => p.value != null);
+      const anchorVal = validPastPoints.length > 0 ? validPastPoints[validPastPoints.length - 1].value! : 0;
       const continuousPoints = [...sampledPast, ...sampledFut2];
 
       const pastLen = sampledPast.length;
       const totalLen = continuousPoints.length;
-
-      // Label frequency (~6-8 labels along the 48h axis)
       const labelInterval = Math.max(1, Math.floor(totalLen / 6));
 
-      // data1: Past 24h up to anchor
       const formatted1 = continuousPoints.map((p, i) => {
         const isLabelPoint = i % labelInterval === 0 || i === pastLen - 1 || i === totalLen - 1;
         const timeStr = new Date(p.slot * 1000).toLocaleTimeString("vi-VN", {
@@ -133,45 +133,43 @@ export function PowerChart({
         });
 
         const isPast = i < pastLen;
+        const val = isPast ? (p.value ?? 0) : anchorVal;
         return {
-          value: isPast ? Math.round(p.value * 10) / 10 : Math.round(anchorPoint.value * 10) / 10,
+          value: Math.round(val * 10) / 10,
           label: isLabelPoint ? timeStr : "",
           hideDataPoint: true,
         };
       });
 
-      // data2: Future points starting from anchor point (XGBoost)
-      const formatted2 = continuousPoints.map((p, i) => {
-        const isFutureOrAnchor = i >= pastLen - 1;
-        return {
-          value: isFutureOrAnchor ? Math.round(p.value * 10) / 10 : Math.round(p.value * 10) / 10,
-          hideDataPoint: true,
-        };
-      });
+      const formatted2 = continuousPoints.map((p) => ({
+        value: Math.round((p.value ?? 0) * 10) / 10,
+        hideDataPoint: true,
+      }));
 
-      // data3: Future points starting from anchor point (Seasonal Naive) if available
       let formatted3: any[] | undefined = undefined;
       if (points3 && points3.length > 0) {
         const sampledFut3 = stepFut > 1 ? points3.filter((_, idx) => idx % stepFut === 0) : points3;
         formatted3 = continuousPoints.map((_, i) => {
           if (i < pastLen - 1) {
-            return { value: Math.round(anchorPoint.value * 10) / 10, hideDataPoint: true };
+            return { value: Math.round(anchorVal * 10) / 10, hideDataPoint: true };
           }
           const futIdx = i - (pastLen - 1);
-          const p = futIdx < sampledFut3.length ? sampledFut3[futIdx] : anchorPoint;
+          const p = futIdx < sampledFut3.length ? sampledFut3[futIdx] : null;
           return {
-            value: Math.round(p.value * 10) / 10,
+            value: Math.round((p?.value ?? anchorVal) * 10) / 10,
             hideDataPoint: true,
           };
         });
       }
 
       return {
-        peak: Math.max(0, maxVal),
+        peak: maxVal === -Infinity ? 0 : Math.max(0, maxVal),
         avg: Math.round(calculatedAvg * 10) / 10,
+        hasAnyValid: validCnt > 0 || points2.some((p) => p.value != null),
         chartData: formatted1,
         chartData2: formatted2,
         chartData3: formatted3,
+        lineSegments1: undefined,
         endIndex1: pastLen - 1,
         startIndex2: pastLen - 1,
         endIndex2: totalLen - 1,
@@ -181,44 +179,60 @@ export function PowerChart({
     }
 
     // ----------------------------------------------------
-    // Standard Overlapping / Single Line Mode (e.g. History)
+    // Standard / Gap-Aware Mode (e.g. History with null gaps, Forecast vs Actual)
     // ----------------------------------------------------
     let maxVal = -Infinity;
     let sum = 0;
-    for (const p of points) {
-      if (p.value > maxVal) maxVal = p.value;
-      sum += p.value;
-    }
+    let validCnt = 0;
 
+    for (const p of points) {
+      if (p.value != null) {
+        if (p.value > maxVal) maxVal = p.value;
+        sum += p.value;
+        validCnt++;
+      }
+    }
     if (points2) {
       for (const p of points2) {
-        if (p.value > maxVal) maxVal = p.value;
+        if (p.value != null && p.value > maxVal) maxVal = p.value;
       }
     }
-
     if (points3) {
       for (const p of points3) {
-        if (p.value > maxVal) maxVal = p.value;
+        if (p.value != null && p.value > maxVal) maxVal = p.value;
       }
     }
 
-    const calculatedAvg = sum / points.length;
+    const calculatedAvg = validCnt > 0 ? sum / validCnt : 0;
 
-    // Downsample if dataset is large to maintain smooth rendering
     const step = points.length > 120 ? Math.ceil(points.length / 90) : 1;
     const sampled = step > 1 ? points.filter((_, idx) => idx % step === 0) : points;
     const labelInterval = Math.max(1, Math.floor(sampled.length / 6));
 
+    // Build transparent lineSegments wherever value === null (no interpolation across gaps)
+    const segments: { startIndex: number; endIndex: number; color: string }[] = [];
     const formatted = sampled.map((p, i) => {
       const isLabelPoint = i % labelInterval === 0 || i === sampled.length - 1;
       const timeStr = new Date(p.slot * 1000).toLocaleTimeString("vi-VN", {
         hour: "2-digit",
         minute: "2-digit",
       });
+      const isMissing = p.value == null;
+
+      if (isMissing) {
+        if (i > 0) {
+          segments.push({ startIndex: i - 1, endIndex: i, color: "transparent" });
+        }
+        if (i < sampled.length - 1) {
+          segments.push({ startIndex: i, endIndex: i + 1, color: "transparent" });
+        }
+      }
 
       return {
-        value: Math.round(p.value * 10) / 10,
+        value: isMissing ? 0 : Math.round(p.value! * 10) / 10,
         label: isLabelPoint ? timeStr : "",
+        isMissing,
+        hideDataPoint: isMissing,
       };
     });
 
@@ -226,7 +240,9 @@ export function PowerChart({
     if (points2 && points2.length > 0) {
       const sampled2 = step > 1 ? points2.filter((_, idx) => idx % step === 0) : points2;
       formatted2 = sampled2.map((p) => ({
-        value: Math.round(p.value * 10) / 10,
+        value: p.value == null ? 0 : Math.round(p.value * 10) / 10,
+        isMissing: p.value == null,
+        hideDataPoint: p.value == null,
       }));
     }
 
@@ -234,16 +250,20 @@ export function PowerChart({
     if (points3 && points3.length > 0) {
       const sampled3 = step > 1 ? points3.filter((_, idx) => idx % step === 0) : points3;
       formatted3 = sampled3.map((p) => ({
-        value: Math.round(p.value * 10) / 10,
+        value: p.value == null ? 0 : Math.round(p.value * 10) / 10,
+        isMissing: p.value == null,
+        hideDataPoint: p.value == null,
       }));
     }
 
     return {
-      peak: Math.max(0, maxVal),
+      peak: maxVal === -Infinity ? 0 : Math.max(0, maxVal),
       avg: Math.round(calculatedAvg * 10) / 10,
+      hasAnyValid: validCnt > 0 || (points2?.some((p) => p.value != null) ?? false),
       chartData: formatted,
       chartData2: formatted2,
       chartData3: formatted3,
+      lineSegments1: segments.length > 0 ? segments : undefined,
       endIndex1: undefined,
       startIndex2: undefined,
       endIndex2: undefined,
@@ -252,7 +272,7 @@ export function PowerChart({
     };
   }, [points, points2, points3, isContinuous48h]);
 
-  if (!points || points.length === 0) {
+  if (!points || points.length === 0 || !hasAnyValid) {
     return (
       <View
         style={[
@@ -265,7 +285,7 @@ export function PowerChart({
         ]}
       >
         <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-          Chưa có dữ liệu ghi nhận
+          Chưa có dữ liệu hợp lệ ghi nhận
         </Text>
       </View>
     );
@@ -317,6 +337,7 @@ export function PowerChart({
           data={chartData}
           {...(chartData2 ? { data2: chartData2 } : {})}
           {...(chartData3 ? { data3: chartData3 } : {})}
+          {...(lineSegments1 ? { lineSegments: lineSegments1 } : {})}
           endIndex1={endIndex1}
           startIndex2={startIndex2}
           endIndex2={endIndex2}
@@ -340,7 +361,7 @@ export function PowerChart({
           hideDataPoints1
           hideDataPoints2
           hideDataPoints3
-          areaChart={!chartData2 && !isContinuous48h}
+          areaChart={!chartData2 && !isContinuous48h && !lineSegments1}
           startFillColor={chartColor}
           endFillColor={chartColor}
           startOpacity={isDark ? 0.15 : 0.08}
@@ -360,8 +381,8 @@ export function PowerChart({
             pointerStripWidth: 1,
             pointerColor: chartColor,
             radius: 3,
-            pointerLabelWidth: 80,
-            pointerLabelHeight: 38,
+            pointerLabelWidth: 100,
+            pointerLabelHeight: 42,
             autoAdjustPointerLabelPosition: true,
             pointerLabelComponent: (items: any) => {
               const item = items[0];
@@ -378,8 +399,8 @@ export function PowerChart({
                   <Text style={[styles.tooltipTime, { color: colors.textSecondary }]}>
                     {item.label || "Thời điểm"}
                   </Text>
-                  <Text style={[styles.tooltipVal, { color: colors.text }]}>
-                    {item.value} {unit}
+                  <Text style={[styles.tooltipVal, { color: item.isMissing ? colors.warning : colors.text }]}>
+                    {item.isMissing ? "Thiếu dữ liệu" : `${item.value} ${unit}`}
                   </Text>
                 </View>
               );

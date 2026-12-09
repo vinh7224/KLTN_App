@@ -30,7 +30,8 @@ def run_once():
     FROM clean_samples
     WHERE flag = 0
       AND ts >= ? AND ts < ?
-    GROUP BY device_id, (ts / 900) * 900;
+    GROUP BY device_id, (ts / 900) * 900
+    HAVING COUNT(*) >= 720;
     """
     cursor = conn.execute(query, (start_ts, end_ts))
     updated_rows = cursor.rowcount

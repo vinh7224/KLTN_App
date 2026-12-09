@@ -151,10 +151,29 @@ export default function History() {
     }
   };
 
-  const chartPoints = useMemo(
-    () => (data || []).map((d) => ({ slot: d.slot, value: d.p_avg ?? 0 })),
-    [data]
-  );
+  // Build uniform 15-minute timeline inserting null for missing slots (no interpolation)
+  const chartPoints = useMemo(() => {
+    if (!data || data.length === 0) return [];
+    const slotMap = new Map<number, number>();
+    let minSlot = Infinity;
+    let maxSlot = -Infinity;
+    for (const d of data) {
+      if ((d.completeness ?? 1) >= 0.8) {
+        slotMap.set(d.slot, d.p_avg ?? 0);
+        if (d.slot < minSlot) minSlot = d.slot;
+        if (d.slot > maxSlot) maxSlot = d.slot;
+      }
+    }
+    if (minSlot === Infinity) return [];
+    const points: { slot: number; value: number | null }[] = [];
+    for (let s = minSlot; s <= maxSlot; s += 900) {
+      points.push({
+        slot: s,
+        value: slotMap.has(s) ? slotMap.get(s)! : null,
+      });
+    }
+    return points;
+  }, [data]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>

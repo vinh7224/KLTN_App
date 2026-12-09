@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from common import (
     ALLOWED_ORIGINS,
     DEVICE_ID,
+    ENABLE_EXP05_LOG,
     JWT_SECRET,
     MQTT_HOST,
     MQTT_PASS,
@@ -55,6 +56,20 @@ class LoginRequest(BaseModel):
 
 class RelayRequest(BaseModel):
     on: bool
+
+
+class DeviceConfigRequest(BaseModel):
+    v_min: float = 200.0
+    v_max: float = 245.0
+    i_max: float = 10.0
+    p_max: float = 2000.0
+
+
+class ClientAckRequest(BaseModel):
+    record_id: str
+    kind: str = "telemetry"
+    t_database_commit_utc: int
+    t_dashboard_first_visible_utc: int
 
 
 def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
@@ -148,18 +163,24 @@ def login(req: LoginRequest):
 
 @app.get("/latest")
 def get_latest(user=Depends(verify_token)):
-    """Lấy bản ghi telemetry mới nhất có flag < 2 kèm server_ts"""
+    """Lấy bản ghi telemetry hợp lệ mới nhất (flag = 0) kèm server_ts và metadata EXP-05"""
     conn = get_db()
     row = conn.execute(
-        "SELECT * FROM clean_samples WHERE flag < 2 ORDER BY ts DESC LIMIT 1"
+        "SELECT * FROM clean_samples WHERE flag = 0 ORDER BY ts DESC LIMIT 1"
     ).fetchone()
     conn.close()
 
+    now_s = time.time()
     if not row:
-        return {"server_ts": time.time()}
+        return {"server_ts": now_s, "is_valid": 0, "exp05_enabled": ENABLE_EXP05_LOG}
 
     res = dict(row)
-    res["server_ts"] = time.time()
+    res["is_valid"] = 1
+    res["server_ts"] = now_s
+    res["record_id"] = f"{res.get('device_id', DEVICE_ID)}:{res.get('boot', 0)}:{res.get('seq', 0)}"
+    res["t_database_commit_utc"] = int((res.get("recv_ts") or now_s) * 1000)
+    res["last_seen_utc"] = int((res.get("ts") or now_s) * 1000)
+    res["exp05_enabled"] = ENABLE_EXP05_LOG
     return res
 
 
@@ -169,13 +190,14 @@ def get_history(
     to: int = Query(..., description="Epoch UTC kết thúc"),
     user=Depends(verify_token),
 ):
-    """Lấy lịch sử dữ liệu tổng hợp agg_15min trong khoảng epoch [frm, to]"""
+    """Lấy lịch sử dữ liệu tổng hợp agg_15min hợp lệ (completeness >= 0.80, không nội suy)"""
     conn = get_db()
     rows = conn.execute(
         """
-        SELECT slot, p_avg, n_samples, completeness
+        SELECT slot, p_avg, n_samples, completeness, completeness AS coverage_ratio
         FROM agg_15min
         WHERE slot BETWEEN ? AND ?
+          AND completeness >= 0.80
         ORDER BY slot ASC
         """,
         (frm, to),
@@ -220,10 +242,12 @@ def get_forecast(model: str = Query("xgboost", pattern="^(xgboost|naive)$"), use
 
     rows = conn.execute(
         """
-        SELECT slot, step, p_hat, model
-        FROM forecasts
-        WHERE made_at = ? AND model = ?
-        ORDER BY step ASC
+        SELECT f.slot, f.step, f.p_hat, f.model, a.p_avg AS actual_power_w
+        FROM forecasts f
+        LEFT JOIN agg_15min a
+          ON f.device_id = a.device_id AND f.slot = a.slot AND a.completeness >= 0.80
+        WHERE f.made_at = ? AND f.model = ?
+        ORDER BY f.step ASC
         """,
         (made_at, selected_model),
     ).fetchall()
@@ -233,11 +257,11 @@ def get_forecast(model: str = Query("xgboost", pattern="^(xgboost|naive)$"), use
 
 @app.get("/forecast/metrics")
 def get_forecast_metrics(user=Depends(verify_token)):
-    """Lấy số liệu đánh giá chất lượng mô hình (MAE, RMSE, sMAPE) của lần chạy mới nhất"""
+    """Lấy số liệu đánh giá chất lượng mô hình (MAE, RMSE, WAPE, sMAPE) của lần chạy mới nhất"""
     conn = get_db()
     rows = conn.execute(
         """
-        SELECT made_at, model, mae, rmse, smape, n
+        SELECT made_at, model, mae, rmse, wape, smape, n
         FROM forecast_metrics
         WHERE made_at = (SELECT MAX(made_at) FROM forecast_metrics)
         """
@@ -258,7 +282,14 @@ def get_events(user=Depends(verify_token)):
         "SELECT * FROM events ORDER BY detected_at DESC LIMIT 200"
     ).fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    result = []
+    for r in rows:
+        item = dict(r)
+        item["record_id"] = f"alert:{item['id']}"
+        item["t_database_commit_utc"] = int((item.get("detected_at") or time.time()) * 1000)
+        item["exp05_enabled"] = ENABLE_EXP05_LOG
+        result.append(item)
+    return result
 
 
 @app.post("/relay")
@@ -275,6 +306,7 @@ def control_relay(req: RelayRequest, user=Depends(verify_token)):
 
     now_int = int(time.time())
     cmd_id = str(int(time.time() * 1000))  # Mã lệnh dạng epoch milliseconds
+    commanded_state = "ON" if req.on else "OFF"
 
     # 1. Gửi lệnh qua MQTT Broker (QoS 1 có xác thực)
     cmd_topic = f"energy/{DEVICE_ID}/cmd/relay"
@@ -295,12 +327,12 @@ def control_relay(req: RelayRequest, user=Depends(verify_token)):
             detail=f"Lỗi khi gửi lệnh qua MQTT Broker: {str(e)}",
         )
 
-    # 2. Ghi nhận sự kiện vào bảng events
+    # 2. Ghi nhận sự kiện vào bảng events với trạng thái tách bạch
     conn = get_db()
     conn.execute(
         """
-        INSERT INTO events (device_id, kind, value, detected_at, cmd_id, cmd_sent_at, note)
-        VALUES (?, 'relay_cmd', ?, ?, ?, ?, ?)
+        INSERT INTO events (device_id, kind, value, detected_at, cmd_id, cmd_sent_at, commanded_state, verified_contact_state, note)
+        VALUES (?, 'relay_cmd', ?, ?, ?, ?, ?, 'PENDING', ?)
         """,
         (
             DEVICE_ID,
@@ -308,13 +340,166 @@ def control_relay(req: RelayRequest, user=Depends(verify_token)):
             now_int,
             cmd_id,
             now_int,
+            commanded_state,
             f"Lệnh gửi bởi: {user.get('sub')}",
         ),
     )
     conn.commit()
     conn.close()
 
-    return {"cmd_id": cmd_id}
+    return {
+        "cmd_id": cmd_id,
+        "commanded_state": commanded_state,
+        "verified_contact_state": "PENDING",
+    }
+
+
+@app.post("/relay/{cmd_id}/timeout")
+def report_relay_timeout(cmd_id: str, user=Depends(verify_token)):
+    """Ghi nhận lỗi phần cứng/kẹt tiếp điểm khi quá 2000ms không có phản hồi khớp lệnh"""
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Chỉ tài khoản admin mới được phép ghi nhận lỗi rơ-le")
+
+    now_int = int(time.time())
+    conn = get_db()
+    row = conn.execute("SELECT * FROM events WHERE cmd_id = ? ORDER BY id DESC LIMIT 1", (cmd_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Không tìm thấy lệnh")
+
+    if row["verified"] is None:
+        cmd_state = row["commanded_state"] or ("ON" if row["value"] == 1.0 else "OFF")
+        conn.execute(
+            """
+            UPDATE events
+            SET verified = 0,
+                verified_contact_state = 'TIMEOUT',
+                note = COALESCE(note, '') || ' [Lỗi: Quá 2000ms không khớp tiếp điểm phụ]'
+            WHERE cmd_id = ? AND verified IS NULL
+            """,
+            (cmd_id,),
+        )
+        conn.execute(
+            """
+            INSERT INTO events (device_id, kind, value, detected_at, cmd_id, verified, commanded_state, verified_contact_state, note)
+            VALUES (?, 'contact_mismatch', 0.0, ?, ?, 0, ?, 'TIMEOUT', ?)
+            """,
+            (
+                DEVICE_ID,
+                now_int,
+                cmd_id,
+                cmd_state,
+                f"Lỗi phần cứng/kẹt tiếp điểm sau 2000ms cho lệnh #{cmd_id}",
+            ),
+        )
+        conn.commit()
+    conn.close()
+    return {"status": "recorded", "cmd_id": cmd_id}
+
+
+@app.get("/config")
+def get_device_config(user=Depends(verify_token)):
+    """Lấy cấu hình ngưỡng bảo vệ tại biên của thiết bị"""
+    conn = get_db()
+    row = conn.execute("SELECT * FROM device_config WHERE device_id = ?", (DEVICE_ID,)).fetchone()
+    conn.close()
+    if not row:
+        return {
+            "device_id": DEVICE_ID,
+            "v_min": 200.0,
+            "v_max": 245.0,
+            "i_max": 10.0,
+            "p_max": 2000.0,
+            "updated_at": None,
+        }
+    return dict(row)
+
+
+@app.post("/config")
+def update_device_config(req: DeviceConfigRequest, user=Depends(verify_token)):
+    """Lưu cấu hình ngưỡng bảo vệ vào SQLite và publish xuống MQTT Broker cho ESP32"""
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Chỉ tài khoản admin mới được phép thay đổi ngưỡng bảo vệ")
+
+    if req.v_min >= req.v_max or req.i_max <= 0 or req.p_max <= 0:
+        raise HTTPException(status_code=400, detail="Giá trị ngưỡng bảo vệ không hợp lệ")
+
+    now_int = int(time.time())
+    conn = get_db()
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO device_config (device_id, v_min, v_max, i_max, p_max, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (DEVICE_ID, req.v_min, req.v_max, req.i_max, req.p_max, now_int),
+    )
+    conn.commit()
+    conn.close()
+
+    payload = json.dumps({
+        "device_id": DEVICE_ID,
+        "v_min": req.v_min,
+        "v_max": req.v_max,
+        "i_max": req.i_max,
+        "p_max": req.p_max,
+        "ts": now_int,
+    })
+
+    mqtt_synced = False
+    try:
+        # Publish trên cả 2 topic để đảm bảo đồng bộ hoàn toàn với firmware
+        for topic in (f"energy/{DEVICE_ID}/cmd/config", f"kltn/energy/{DEVICE_ID}/cmd/config"):
+            publish.single(
+                topic=topic,
+                payload=payload,
+                qos=1,
+                retain=True,
+                hostname=MQTT_HOST,
+                port=MQTT_PORT,
+                auth={"username": MQTT_USER, "password": MQTT_PASS},
+            )
+        mqtt_synced = True
+    except Exception as e:
+        print(f"⚠️ [Config MQTT Sync Warning]: {e}")
+
+    return {
+        "device_id": DEVICE_ID,
+        "v_min": req.v_min,
+        "v_max": req.v_max,
+        "i_max": req.i_max,
+        "p_max": req.p_max,
+        "updated_at": now_int,
+        "mqtt_synced": mqtt_synced,
+    }
+
+
+@app.post("/api/metrics/client-ack")
+def record_client_ack(req: ClientAckRequest, user=Depends(verify_token)):
+    """Ghi nhận dấu thời gian hiển thị đầu tiên trên Dashboard cho thí nghiệm EXP-05 (MT6)"""
+    if not ENABLE_EXP05_LOG:
+        return {"logged": False, "reason": "ENABLE_EXP05_LOG is disabled"}
+
+    latency_ms = max(0, req.t_dashboard_first_visible_utc - req.t_database_commit_utc)
+    now_int = int(time.time())
+    conn = get_db()
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO exp05_metrics_log
+        (record_id, kind, t_database_commit_utc, t_dashboard_first_visible_utc, latency_ms, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            req.record_id,
+            req.kind,
+            req.t_database_commit_utc,
+            req.t_dashboard_first_visible_utc,
+            latency_ms,
+            now_int,
+        ),
+    )
+    conn.commit()
+    conn.close()
+    return {"logged": True, "record_id": req.record_id, "latency_ms": latency_ms}
 
 
 @app.get("/relay/{cmd_id}")
@@ -422,11 +607,20 @@ async def websocket_live(websocket: WebSocket, token: str = Query(...)):
     try:
         while True:
             row = conn.execute(
-                "SELECT * FROM clean_samples WHERE flag < 2 ORDER BY ts DESC LIMIT 1"
+                "SELECT * FROM clean_samples WHERE flag = 0 ORDER BY ts DESC LIMIT 1"
             ).fetchone()
             
-            data = dict(row) if row else {}
-            data["server_ts"] = time.time()
+            now_s = time.time()
+            if row:
+                data = dict(row)
+                data["is_valid"] = 1
+                data["record_id"] = f"{data.get('device_id', DEVICE_ID)}:{data.get('boot', 0)}:{data.get('seq', 0)}"
+                data["t_database_commit_utc"] = int((data.get("recv_ts") or now_s) * 1000)
+                data["last_seen_utc"] = int((data.get("ts") or now_s) * 1000)
+            else:
+                data = {"is_valid": 0}
+            data["server_ts"] = now_s
+            data["exp05_enabled"] = ENABLE_EXP05_LOG
             await websocket.send_text(json.dumps(data))
             await asyncio.sleep(1.0)
     except WebSocketDisconnect:

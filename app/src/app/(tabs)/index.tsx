@@ -11,6 +11,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useLive } from "@/hooks/use-live";
+import { useRefreshMs } from "@/hooks/use-refresh";
 import { useMonitor } from "@/lib/monitor";
 import { useAppTheme } from "@/lib/theme-context";
 import { MonitorSwitch } from "@/components/monitor-switch";
@@ -28,22 +29,22 @@ export default function Overview() {
   const isMobile = width < 600;
   const { colors } = useAppTheme();
   const { enabled } = useMonitor();
-  const { data, connected, stale } = useLive();
+  const refreshMs = useRefreshMs();
+  const { data, connected, stale, lastSeenUtc } = useLive();
 
-  // Buffer of live points for realtime power chart
+  // Buffer of live points for realtime power chart (chỉ nhận mẫu hợp lệ is_valid === 1)
   const [livePoints, setLivePoints] = useState<Pt[]>([]);
   const lastTsRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (data && data.p != null && data.ts && data.ts !== lastTsRef.current) {
+    if (data && data.is_valid === 1 && !stale && data.p != null && data.ts && data.ts !== lastTsRef.current) {
       lastTsRef.current = data.ts;
       setLivePoints((prev) => {
         const next = [...prev, { slot: data.ts!, value: data.p! }];
-        // Keep max 20 latest live points
         return next.length > 20 ? next.slice(-20) : next;
       });
     }
-  }, [data]);
+  }, [data, stale]);
 
   // Query 3 recent alarms
   const eventsQuery = useQuery({
@@ -54,11 +55,16 @@ export default function Overview() {
   });
 
   const recentAlarms = (eventsQuery.data ?? []).slice(0, 3);
-  const isOnline = connected && data && !data.stale;
+  const isOnline = connected && data && data.is_valid === 1 && !stale;
 
-  const formattedTime = data?.ts
+  const formattedTime = lastSeenUtc
+    ? new Date(lastSeenUtc).toLocaleTimeString("vi-VN")
+    : data?.ts
     ? new Date(data.ts * 1000).toLocaleTimeString("vi-VN")
     : null;
+
+  // Chỉ hiển thị 4 chỉ số U, I, P, E khi có dữ liệu hợp lệ và không bị quá hạn > 5000ms
+  const showLiveMetrics = data?.is_valid === 1 && !stale;
 
   // Threshold evaluations
   const voltageStatus = !data?.v
@@ -127,7 +133,7 @@ export default function Overview() {
         ) : (
           <>
             {/* TRẠNG THÁI HỆ THỐNG & KẾT NỐI */}
-            <View style={[styles.statusBanner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.statusBanner, { backgroundColor: colors.surface, borderColor: stale || !connected ? colors.warning : colors.border }]}>
               <View style={styles.statusRow}>
                 <View
                   style={[
@@ -143,16 +149,19 @@ export default function Overview() {
                 />
                 <Text style={[styles.statusText, { color: colors.text }]} numberOfLines={1}>
                   {isOnline
-                    ? "Luồng trực tiếp từ ESP32 (Ổn định)"
+                    ? "Luồng trực tiếp từ ESP32 (Hợp lệ)"
                     : connected
                     ? stale
-                      ? "Cảnh báo: Dữ liệu quá 5s chưa có bản tin mới (Stale)"
-                      : "Đang chờ gói đo lường từ PZEM-004T..."
+                      ? "Mất kết nối / Dữ liệu cũ (> 5000ms)"
+                      : "Đang chờ bản ghi hợp lệ từ PZEM-004T..."
                     : "Mất kết nối máy chủ - Đang tự động kết nối lại..."}
                 </Text>
               </View>
 
               <View style={styles.statusMeta}>
+                <Text style={[styles.latencyText, { color: colors.textSecondary }]}>
+                  Chu kỳ: {refreshMs}ms
+                </Text>
                 {data?.latencyMs != null && (
                   <Text style={[styles.latencyText, { color: colors.textSecondary }]}>
                     Độ trễ: {data.latencyMs}ms
@@ -160,7 +169,7 @@ export default function Overview() {
                 )}
                 {formattedTime && (
                   <Text style={[styles.updateTime, { color: colors.textSecondary }]}>
-                    Mẫu đo: {formattedTime}
+                    Cập nhật cuối (last_seen): {formattedTime}
                   </Text>
                 )}
               </View>
@@ -172,7 +181,7 @@ export default function Overview() {
                 styles.primaryKpiCard,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: powerStatus === "danger" ? colors.error : colors.border,
+                  borderColor: powerStatus === "danger" && showLiveMetrics ? colors.error : colors.border,
                 },
               ]}
             >
@@ -182,23 +191,29 @@ export default function Overview() {
                     CÔNG SUẤT TỨC THỜI (ACTIVE POWER)
                   </Text>
                   <Text style={[styles.primaryKpiSubtitle, { color: colors.textSecondary }]}>
-                    Đo thực tế qua biến dòng PZEM-004T
+                    Chỉ cập nhật từ bản ghi hợp lệ (is_valid = 1)
                   </Text>
                 </View>
                 <StatusBadge
                   status={
-                    powerStatus === "danger"
+                    !showLiveMetrics
+                      ? stale || !connected
+                        ? "stale"
+                        : "connecting"
+                      : powerStatus === "danger"
                       ? "danger"
                       : powerStatus === "warning"
                       ? "warning"
                       : "success"
                   }
                   label={
-                    data?.p == null
-                      ? "Chờ dữ liệu"
-                      : data.p > 2000
+                    !showLiveMetrics
+                      ? stale
+                        ? "Mất kết nối / Dữ liệu cũ"
+                        : "Chờ dữ liệu"
+                      : data.p! > 2000
                       ? "Quá tải (> 2000W)"
-                      : data.p > 1500
+                      : data.p! > 1500
                       ? "Tải cao (> 1500W)"
                       : "Định mức an toàn"
                   }
@@ -206,8 +221,8 @@ export default function Overview() {
               </View>
 
               <View style={styles.primaryKpiValueRow}>
-                <Text style={[styles.primaryKpiValue, { color: colors.text }]}>
-                  {data?.p != null ? data.p.toFixed(1) : "--"}
+                <Text style={[styles.primaryKpiValue, { color: showLiveMetrics ? colors.text : colors.textSecondary }]}>
+                  {showLiveMetrics && data?.p != null ? data.p.toFixed(1) : "--"}
                 </Text>
                 <Text style={[styles.primaryKpiUnit, { color: colors.textSecondary }]}>W</Text>
               </View>
@@ -223,12 +238,12 @@ export default function Overview() {
             <View style={styles.grid}>
               <StatCard
                 label="Điện áp RMS"
-                value={data?.v}
+                value={showLiveMetrics ? data?.v : null}
                 unit="V"
                 digits={1}
                 nominal="220V"
                 secondaryInfo={
-                  data?.v == null
+                  !showLiveMetrics || data?.v == null
                     ? "Ngưỡng: 200 - 245V"
                     : data.v < 200
                     ? "Thấp áp lưới (< 200V)"
@@ -236,17 +251,17 @@ export default function Overview() {
                     ? "Quá áp lưới (> 245V)"
                     : "Điện áp danh định an toàn"
                 }
-                status={voltageStatus}
+                status={showLiveMetrics ? voltageStatus : "normal"}
               />
 
               <StatCard
                 label="Dòng điện tải"
-                value={data?.i}
+                value={showLiveMetrics ? data?.i : null}
                 unit="A"
                 digits={2}
                 nominal="Max 10A"
                 secondaryInfo={
-                  data?.i == null
+                  !showLiveMetrics || data?.i == null
                     ? "Định mức tối đa 10A"
                     : data.i > 10
                     ? "Cảnh báo quá dòng (> 10A)"
@@ -254,12 +269,12 @@ export default function Overview() {
                     ? "Tải cao (> 7A)"
                     : "Dòng phụ tải ổn định"
                 }
-                status={currentStatus}
+                status={showLiveMetrics ? currentStatus : "normal"}
               />
 
               <StatCard
                 label="Điện năng tích lũy"
-                value={data?.e}
+                value={showLiveMetrics ? data?.e : null}
                 unit="kWh"
                 digits={3}
                 secondaryInfo="Tổng tích lũy từ công tơ"
@@ -268,28 +283,28 @@ export default function Overview() {
 
               <StatCard
                 label="Hệ số công suất"
-                value={data?.pf}
+                value={showLiveMetrics ? data?.pf : null}
                 unit="PF"
                 digits={2}
                 nominal=">= 0.85"
                 secondaryInfo={
-                  data?.pf == null
+                  !showLiveMetrics || data?.pf == null
                     ? "Hiệu suất tiêu chuẩn >= 0.85"
                     : data.pf >= 0.85
                     ? "Hiệu suất tốt (>= 0.85)"
                     : "Hao phí công suất phản kháng"
                 }
-                status={pfStatus}
+                status={showLiveMetrics ? pfStatus : "normal"}
               />
 
               <StatCard
                 label="Tần số lưới"
-                value={data?.f}
+                value={showLiveMetrics ? data?.f : null}
                 unit="Hz"
                 digits={1}
                 nominal="50Hz"
                 secondaryInfo="Tần số điện lưới chuẩn 50Hz"
-                status={freqStatus}
+                status={showLiveMetrics ? freqStatus : "normal"}
               />
             </View>
 

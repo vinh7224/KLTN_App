@@ -57,10 +57,33 @@ CREATE TABLE IF NOT EXISTS forecast_metrics (
     model TEXT,
     mae REAL,
     rmse REAL,
+    wape REAL,
     smape REAL,
     n INTEGER,
     PRIMARY KEY (made_at, model)
 );
+
+-- Bảng cấu hình ngưỡng bảo vệ tại biên cho từng thiết bị
+CREATE TABLE IF NOT EXISTS device_config (
+    device_id TEXT PRIMARY KEY,
+    v_min REAL DEFAULT 200.0,
+    v_max REAL DEFAULT 245.0,
+    i_max REAL DEFAULT 10.0,
+    p_max REAL DEFAULT 2000.0,
+    updated_at INTEGER
+);
+
+-- Bảng ghi nhận log đo độ trễ nghiệm thu EXP-05 (MT6)
+CREATE TABLE IF NOT EXISTS exp05_metrics_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_id TEXT UNIQUE,
+    kind TEXT, -- 'telemetry' | 'alert'
+    t_database_commit_utc INTEGER,
+    t_dashboard_first_visible_utc INTEGER,
+    latency_ms INTEGER,
+    created_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS ix_exp05_record_id ON exp05_metrics_log(record_id);
 
 -- Bảng ghi nhận sự kiện cảnh báo và lệnh điều khiển rơ-le
 CREATE TABLE IF NOT EXISTS events (

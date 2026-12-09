@@ -57,6 +57,54 @@ export default function Settings() {
   const [sec, setSec] = useState(String(ms / 1000));
   const [savedAlert, setSavedAlert] = useState(false);
 
+  // Edge Protection Thresholds state
+  const [vMin, setVMin] = useState("200");
+  const [vMax, setVMax] = useState("245");
+  const [iMax, setIMax] = useState("10");
+  const [pMax, setPMax] = useState("2000");
+  const [cfgSaving, setCfgSaving] = useState(false);
+  const [cfgMsg, setCfgMsg] = useState<string | null>(null);
+
+  const cfgQuery = useQuery({
+    queryKey: ["device_config"],
+    queryFn: () => api<{ v_min: number; v_max: number; i_max: number; p_max: number }>("/config"),
+  });
+
+  useEffect(() => {
+    if (cfgQuery.data) {
+      setVMin(String(cfgQuery.data.v_min));
+      setVMax(String(cfgQuery.data.v_max));
+      setIMax(String(cfgQuery.data.i_max));
+      setPMax(String(cfgQuery.data.p_max));
+    }
+  }, [cfgQuery.data]);
+
+  const saveConfig = async () => {
+    try {
+      setCfgSaving(true);
+      setCfgMsg(null);
+      const res = await api<any>("/config", {
+        method: "POST",
+        body: JSON.stringify({
+          v_min: Number(vMin) || 200,
+          v_max: Number(vMax) || 245,
+          i_max: Number(iMax) || 10,
+          p_max: Number(pMax) || 2000,
+        }),
+      });
+      setCfgMsg(
+        res.mqtt_synced
+          ? "Đã lưu vào SQLite và đồng bộ xuống ESP32 qua MQTT."
+          : "Đã lưu vào SQLite (cảnh báo: chưa đồng bộ được qua MQTT Broker)."
+      );
+      cfgQuery.refetch();
+    } catch (e: any) {
+      setCfgMsg(`Lỗi lưu cấu hình: ${e.message || "Không xác định"}`);
+    } finally {
+      setCfgSaving(false);
+    }
+  };
+
   useEffect(() => {
     store.get("server").then((s) => setServer(s ?? DEFAULT_SERVER));
     getServerHistory().then(setServerHistory);
@@ -267,6 +315,77 @@ export default function Settings() {
           >
             <Text style={styles.saveBtnText}>Lưu cài đặt máy chủ</Text>
           </Pressable>
+        </FuturisticCard>
+
+        {/* EDGE PROTECTION THRESHOLDS */}
+        <FuturisticCard
+          title="Bảo vệ ngưỡng tại biên (Edge Protection)"
+          subtitle="Lưu vào SQLite và đồng bộ xuống NVS của ESP32 qua MQTT (ngắt rơ-le độc lập khi mất Wi-Fi)"
+        >
+          <View style={styles.diagGrid}>
+            <View style={[styles.formGroup, { flex: 1, minWidth: 130 }]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>ĐIỆN ÁP THẤP (V MIN)</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
+                value={vMin}
+                onChangeText={setVMin}
+                keyboardType="numeric"
+                editable={role === "admin"}
+              />
+            </View>
+            <View style={[styles.formGroup, { flex: 1, minWidth: 130 }]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>ĐIỆN ÁP CAO (V MAX)</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
+                value={vMax}
+                onChangeText={setVMax}
+                keyboardType="numeric"
+                editable={role === "admin"}
+              />
+            </View>
+            <View style={[styles.formGroup, { flex: 1, minWidth: 130 }]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>DÒNG TỐI ĐA (I MAX - A)</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
+                value={iMax}
+                onChangeText={setIMax}
+                keyboardType="numeric"
+                editable={role === "admin"}
+              />
+            </View>
+            <View style={[styles.formGroup, { flex: 1, minWidth: 130 }]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>CÔNG SUẤT TỐI ĐA (P MAX - W)</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]}
+                value={pMax}
+                onChangeText={setPMax}
+                keyboardType="numeric"
+                editable={role === "admin"}
+              />
+            </View>
+          </View>
+
+          {cfgMsg && (
+            <Text style={[styles.themeHint, { color: cfgMsg.startsWith("Lỗi") ? colors.error : colors.success }]}>
+              {cfgMsg}
+            </Text>
+          )}
+
+          {role === "admin" ? (
+            <Pressable
+              style={[styles.saveBtn, { backgroundColor: colors.accent, opacity: cfgSaving ? 0.6 : 1 }]}
+              disabled={cfgSaving}
+              onPress={saveConfig}
+            >
+              <Text style={styles.saveBtnText}>
+                {cfgSaving ? "Đang đồng bộ..." : "Lưu & Đồng bộ ngưỡng xuống ESP32"}
+              </Text>
+            </Pressable>
+          ) : (
+            <Text style={[styles.themeHint, { color: colors.textSecondary }]}>
+              Chỉ tài khoản Quản trị viên (admin) mới có quyền thay đổi ngưỡng bảo vệ thiết bị.
+            </Text>
+          )}
         </FuturisticCard>
 
         {/* NETWORK DIAGNOSTICS */}

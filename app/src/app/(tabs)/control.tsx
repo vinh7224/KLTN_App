@@ -33,7 +33,15 @@ export default function Control() {
 
   const [confirmTarget, setConfirmTarget] = useState<boolean | null>(null);
   const [commandTimeout, setCommandTimeout] = useState(false);
-  const { sendCommand, activeCmdId, relayStatus, isPendingCommand, setActiveCmdId } = useRelay();
+  const {
+    sendCommand,
+    reportTimeout,
+    activeCmdId,
+    relayStatus,
+    commandedState,
+    verifiedContactState,
+    isPendingCommand,
+  } = useRelay();
 
   // Query recent relay events history
   const historyQuery = useQuery({
@@ -45,19 +53,20 @@ export default function Control() {
     refetchInterval: 5000,
   });
 
-  // Track command timeout (10 seconds timeout for 3-step closed-loop confirmation)
+  // Track command timeout: 2000ms window for independent contact verification (EXP-05)
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    if (activeCmdId && !relayStatus?.cmd_acked_at) {
+    if (activeCmdId && !relayStatus?.cmd_acked_at && relayStatus?.verified == null) {
       setCommandTimeout(false);
       timer = setTimeout(() => {
         setCommandTimeout(true);
-      }, 10000);
+        reportTimeout.mutate(activeCmdId);
+      }, 2000);
     }
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [activeCmdId, relayStatus?.cmd_acked_at]);
+  }, [activeCmdId, relayStatus?.cmd_acked_at, relayStatus?.verified]);
 
   const isAcked = !!relayStatus?.cmd_acked_at;
   const isVerified = relayStatus?.verified === 1;
@@ -69,7 +78,7 @@ export default function Control() {
       id: 1,
       title: "Đã gửi lệnh (API & MQTT)",
       done: !!activeCmdId,
-      detail: activeCmdId ? `Mã lệnh: #${activeCmdId}` : "Chờ gửi lệnh...",
+      detail: activeCmdId ? `Mã lệnh: #${activeCmdId} (Trạng thái lệnh: ${commandedState ?? "PENDING"})` : "Chờ gửi lệnh...",
     },
     {
       id: 2,
@@ -79,7 +88,7 @@ export default function Control() {
       detail: isAcked
         ? `Xác nhận lúc ${new Date((relayStatus?.cmd_acked_at ?? 0) * 1000).toLocaleTimeString("vi-VN")}`
         : commandTimeout
-        ? "Hết thời gian chờ phản hồi ESP32 (Timeout 10s)"
+        ? "Hết thời gian chờ phản hồi ESP32 (Timeout 2000ms)"
         : "Đang chờ vi điều khiển ESP32 phản hồi qua MQTT...",
     },
     {
@@ -88,12 +97,12 @@ export default function Control() {
       done: isVerified,
       failed: isFailed,
       detail: isVerified
-        ? "Tiếp điểm phụ khớp với trạng thái chuyển mạch (Hợp lệ)"
+        ? `Tiếp điểm phụ khớp trạng thái (${verifiedContactState})`
         : relayStatus?.verified === 0
-        ? "CẢNH BÁO: Tiếp điểm phụ không khớp với lệnh điều khiển!"
+        ? `CẢNH BÁO LỖI PHẦN CỨNG: Lệnh=${commandedState}, Tiếp điểm=${verifiedContactState}`
         : commandTimeout
-        ? "Chưa nhận được tín hiệu phản hồi tiếp điểm"
-        : "Đang kiểm tra tiếp điểm phụ cơ khí...",
+        ? "Quá 2000ms không khớp tiếp điểm phụ (Lỗi phần cứng / Kẹt tiếp điểm)"
+        : "Chờ trễ ổn định cơ khí (>= 100ms) và đọc tiếp điểm phụ...",
     },
   ];
 
@@ -169,34 +178,73 @@ export default function Control() {
           }
         >
           <View style={styles.stateGrid}>
+            {/* 1. TRẠNG THÁI LỆNH (COMMANDED STATE) */}
             <View
               style={[
                 styles.stateCard,
                 { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
               ]}
             >
-              <Text style={[styles.stateLabel, { color: colors.textSecondary }]}>TRẠNG THÁI TIẾP ĐIỂM</Text>
+              <Text style={[styles.stateLabel, { color: colors.textSecondary }]}>
+                1. TRẠNG THÁI LỆNH (COMMANDED)
+              </Text>
               <Text
                 style={[
                   styles.stateValue,
                   {
                     color:
-                      currentRelayState === true
-                        ? colors.success
-                        : currentRelayState === false
-                        ? colors.error
+                      commandedState === "ON"
+                        ? colors.accent
+                        : commandedState === "OFF"
+                        ? colors.warning
                         : colors.textSecondary,
                   },
                 ]}
               >
-                {currentRelayState === true
-                  ? "ĐANG BẬT"
-                  : currentRelayState === false
-                  ? "ĐANG TẮT"
-                  : "KHÔNG XÁC ĐỊNH"}
+                {commandedState ?? (currentRelayState === true ? "ON" : currentRelayState === false ? "OFF" : "CHƯA CÓ LỆNH")}
               </Text>
               <Text style={[styles.stateDesc, { color: colors.textSecondary }]}>
-                Tiếp điểm GPIO 27
+                Lệnh phát từ App / ESP32
+              </Text>
+            </View>
+
+            {/* 2. TRẠNG THÁI TIẾP ĐIỂM THỰC TẾ (VERIFIED CONTACT STATE) */}
+            <View
+              style={[
+                styles.stateCard,
+                {
+                  backgroundColor: colors.surfaceSubtle,
+                  borderColor: isFailed ? colors.error : colors.border,
+                },
+              ]}
+            >
+              <Text style={[styles.stateLabel, { color: colors.textSecondary }]}>
+                2. TIẾP ĐIỂM THỰC TẾ (VERIFIED)
+              </Text>
+              <Text
+                style={[
+                  styles.stateValue,
+                  {
+                    color:
+                      verifiedContactState === "TIMEOUT" || isFailed
+                        ? colors.error
+                        : verifiedContactState === "ON" || (verifiedContactState == null && currentRelayState === true)
+                        ? colors.success
+                        : verifiedContactState === "OFF" || (verifiedContactState == null && currentRelayState === false)
+                        ? colors.error
+                        : colors.warning,
+                  },
+                ]}
+              >
+                {verifiedContactState ??
+                  (currentRelayState === true
+                    ? "ON"
+                    : currentRelayState === false
+                    ? "OFF"
+                    : "UNKNOWN")}
+              </Text>
+              <Text style={[styles.stateDesc, { color: colors.textSecondary }]}>
+                Đọc độc lập GPIO 27 (sau 120ms)
               </Text>
             </View>
 
@@ -217,21 +265,6 @@ export default function Control() {
               </Text>
               <Text style={[styles.stateDesc, { color: colors.textSecondary }]}>
                 MQTT Topic: energy/esp32-01/cmd/relay
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.stateCard,
-                { backgroundColor: colors.surfaceSubtle, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.stateLabel, { color: colors.textSecondary }]}>MÃ LỆNH MỚI NHẤT</Text>
-              <Text style={[styles.stateValue, { color: colors.text }]}>
-                {activeCmdId ? `#${activeCmdId.slice(-6)}` : historyQuery.data?.[0]?.cmd_id ? `#${historyQuery.data[0].cmd_id.slice(-6)}` : "--"}
-              </Text>
-              <Text style={[styles.stateDesc, { color: colors.textSecondary }]}>
-                Định danh duy nhất
               </Text>
             </View>
           </View>

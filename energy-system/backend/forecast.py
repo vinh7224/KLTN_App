@@ -201,8 +201,8 @@ def detect_anomalies(now=None, device_id=None):
 
 def load_clean_series(device_id=None):
     """
-    Tải chuỗi dữ liệu 15 phút với completeness >= 0.5.
-    Đổi sang giờ địa phương, tần suất 15 phút và nội suy tối đa 8 khung.
+    Tải chuỗi dữ liệu 15 phút với completeness >= 0.80 (>= 720 mẫu/900s).
+    Đổi sang giờ địa phương, tần suất 15 phút và KHÔNG nội suy (no interpolate).
     """
     conn = get_db()
     dev = device_id or DEVICE_ID
@@ -210,7 +210,7 @@ def load_clean_series(device_id=None):
         """
         SELECT slot, p_avg
         FROM agg_15min
-        WHERE device_id = ? AND completeness >= 0.5
+        WHERE device_id = ? AND completeness >= 0.80
         ORDER BY slot ASC
         """,
         (dev,),
@@ -226,9 +226,8 @@ def load_clean_series(device_id=None):
     df["dt"] = pd.to_datetime(df["ts"], unit="s")
     df = df.set_index("dt").sort_index()
 
-    # Tạo chuỗi đều đặn 15 phút và nội suy tối đa 8 khung
+    # Tạo chuỗi đều đặn 15 phút, giữ NaN cho khung thiếu dữ liệu (không nội suy)
     s = df["p"].asfreq("15min")
-    s = s.interpolate(method="linear", limit=8)
     return s
 
 
@@ -289,12 +288,14 @@ def build_xgboost_dataset(series: pd.Series):
 
 
 def compute_metrics(y_true, y_pred):
-    """Tính các chỉ số MAE, RMSE, sMAPE"""
+    """Tính các chỉ số MAE (W), RMSE (W), WAPE (%), sMAPE (%)"""
     err = y_true - y_pred
     mae = float(np.mean(np.abs(err)))
     rmse = float(np.sqrt(np.mean(err**2)))
+    sum_abs_y = float(np.sum(np.abs(y_true)))
+    wape = float(100.0 * np.sum(np.abs(err)) / sum_abs_y) if sum_abs_y > 0 else 0.0
     smape = float(np.mean(200.0 * np.abs(err) / (np.abs(y_true) + np.abs(y_pred) + 1e-6)))
-    return mae, rmse, smape, len(y_true)
+    return mae, rmse, wape, smape, len(y_true)
 
 
 def produce(device_id=None, xgb_model=None):
@@ -444,30 +445,30 @@ def run(device_id=None):
     # Đánh giá trên tập kiểm thử
     if len(X_test) > 0:
         xgb_preds = model.predict(X_test)
-        mae, rmse, smape, n = compute_metrics(y_test, xgb_preds)
+        mae, rmse, wape, smape, n = compute_metrics(y_test, xgb_preds)
         conn = get_db()
         conn.execute(
             """
-            INSERT OR REPLACE INTO forecast_metrics (made_at, model, mae, rmse, smape, n)
-            VALUES (?, 'xgboost', ?, ?, ?, ?)
+            INSERT OR REPLACE INTO forecast_metrics (made_at, model, mae, rmse, wape, smape, n)
+            VALUES (?, 'xgboost', ?, ?, ?, ?, ?)
             """,
-            (now_int, mae, rmse, smape, n),
+            (now_int, mae, rmse, wape, smape, n),
         )
 
         # Đánh giá Seasonal Naive trên cùng tập test
         naive_preds = X_test[:, 6]  # cột yday
-        n_mae, n_rmse, n_smape, n_n = compute_metrics(y_test, naive_preds)
+        n_mae, n_rmse, n_wape, n_smape, n_n = compute_metrics(y_test, naive_preds)
         conn.execute(
             """
-            INSERT OR REPLACE INTO forecast_metrics (made_at, model, mae, rmse, smape, n)
-            VALUES (?, 'naive', ?, ?, ?, ?)
+            INSERT OR REPLACE INTO forecast_metrics (made_at, model, mae, rmse, wape, smape, n)
+            VALUES (?, 'naive', ?, ?, ?, ?, ?)
             """,
-            (now_int, n_mae, n_rmse, n_smape, n_n),
+            (now_int, n_mae, n_rmse, n_wape, n_smape, n_n),
         )
         conn.commit()
         conn.close()
-        print(f"📈 [Metrics XGBoost] MAE: {mae:.2f}W | RMSE: {rmse:.2f}W | sMAPE: {smape:.2f}% (N={n})")
-        print(f"📈 [Metrics Naive]   MAE: {n_mae:.2f}W | RMSE: {n_rmse:.2f}W | sMAPE: {n_smape:.2f}% (N={n_n})")
+        print(f"📈 [Metrics XGBoost] MAE: {mae:.2f}W | RMSE: {rmse:.2f}W | WAPE: {wape:.2f}% | sMAPE: {smape:.2f}% (N={n})")
+        print(f"📈 [Metrics Naive]   MAE: {n_mae:.2f}W | RMSE: {n_rmse:.2f}W | WAPE: {n_wape:.2f}% | sMAPE: {n_smape:.2f}% (N={n_n})")
 
     # Thử nghiệm ARIMA(2,0,1) với Fourier exog (nếu khả dụng)
     try:

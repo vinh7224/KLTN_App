@@ -16,6 +16,7 @@ JWT_SECRET = os.getenv("JWT_SECRET", "0lrmkTwguZPItMogNbMYktAlpFDfrX0KDcbv_bBwgU
 DEVICE_ID = os.getenv("DEVICE_ID", "esp32-01")
 TZ_OFFSET_H = int(os.getenv("TZ_OFFSET_H", "7"))
 TZ_OFFSET = TZ_OFFSET_H * 3600  # Chuyển đổi sang giây (UTC+7 = 25200s)
+ENABLE_EXP05_LOG = os.getenv("ENABLE_EXP05_LOG", "false").lower() in ("1", "true", "yes")
 
 # Nguồn gốc được phép truy cập CORS
 raw_origins = os.getenv("ALLOWED_ORIGINS", "*")
@@ -36,12 +37,25 @@ def get_db(db_path=None):
 
 
 def init_db(db_path=None):
-    """Khởi tạo cấu trúc bảng từ schema.sql nếu chưa có"""
+    """Khởi tạo cấu trúc bảng từ schema.sql nếu chưa có và chạy migration an toàn"""
     conn = get_db(db_path)
     if SCHEMA_PATH.exists():
         with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
             conn.executescript(f.read())
-        conn.commit()
+
+    # Safe column migrations for existing databases
+    migrations = [
+        ("forecast_metrics", "wape", "REAL"),
+        ("clean_samples", "relay_state", "INTEGER"),
+        ("events", "commanded_state", "TEXT"),
+        ("events", "verified_contact_state", "TEXT"),
+    ]
+    for table, col, col_type in migrations:
+        cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        if col not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_type};")
+
+    conn.commit()
     conn.close()
 
 
