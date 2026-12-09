@@ -1,0 +1,11 @@
+apiVersion: 1
+
+datasources:
+  - name: KLTN_Energy_SQLite
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: true
+    editable: true
+    jsonData:
+      path: D:/Study/KLTN/App/energy-system/backend/energy.db
+      pathOptions: "mode=ro&_busy_timeout=5000"

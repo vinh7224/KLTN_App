@@ -2,7 +2,7 @@ import React from "react";
 import Svg, { Path, Rect, Circle, Polyline } from "react-native-svg";
 
 interface TabIconProps {
-  name: "overview" | "history" | "forecast" | "alerts" | "control" | "settings";
+  name: "overview" | "history" | "forecast" | "alerts" | "control" | "grafana" | "settings";
   color?: any;
   size?: number;
 }
@@ -46,6 +46,16 @@ export function TabIcon({ name, color, size = 20 }: TabIconProps) {
         <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <Rect width="18" height="12" x="3" y="6" rx="6" />
           <Circle cx="8" cy="12" r="3" fill={color} />
+        </Svg>
+      );
+    case "grafana":
+      // Dashboard Grid
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <Rect width="7" height="9" x="3" y="3" rx="1" />
+          <Rect width="7" height="5" x="14" y="3" rx="1" />
+          <Rect width="7" height="9" x="14" y="12" rx="1" />
+          <Rect width="7" height="5" x="3" y="16" rx="1" />
         </Svg>
       );
     case "settings":

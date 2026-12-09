@@ -92,6 +92,15 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="grafana"
+        options={{
+          title: "Grafana",
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="grafana" color={color} size={wide ? 18 : 20} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="settings"
         options={{
           title: "Cài đặt",

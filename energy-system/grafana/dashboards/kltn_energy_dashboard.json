@@ -1,0 +1,279 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "id": 100,
+      "title": "1. Giám sát thời gian thực (Realtime - is_valid = 1)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 200 },
+              { "color": "red", "value": 245 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
+      "id": 1,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "queryText": "SELECT voltage AS \"Điện áp (V)\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "queryType": "table",
+          "rawQueryText": "SELECT voltage AS \"Điện áp (V)\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Điện áp RMS (V)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 7 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
+      "id": 2,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "queryText": "SELECT current AS \"Dòng điện (A)\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "queryType": "table",
+          "rawQueryText": "SELECT current AS \"Dòng điện (A)\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Dòng điện tải (A)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1500 },
+              { "color": "red", "value": 2000 }
+            ]
+          }
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
+      "id": 3,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "queryText": "SELECT power AS \"Công suất (W)\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "queryType": "table",
+          "rawQueryText": "SELECT power AS \"Công suất (W)\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Công suất tác dụng (W)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 3
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
+      "id": 4,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "queryText": "SELECT energy AS \"Điện năng (kWh)\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "queryType": "table",
+          "rawQueryText": "SELECT energy AS \"Điện năng (kWh)\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Điện năng tích lũy (kWh)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "decimals": 1 }
+      },
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 5 },
+      "id": 5,
+      "targets": [
+        {
+          "queryText": "SELECT ts_utc * 1000 AS time, power AS \"Công suất tức thời (W)\" FROM telemetry_raw WHERE is_valid = 1 AND ts_utc >= unixepoch() - 900 ORDER BY ts_utc ASC;",
+          "queryType": "timeSeries",
+          "rawQueryText": "SELECT ts_utc * 1000 AS time, power AS \"Công suất tức thời (W)\" FROM telemetry_raw WHERE is_valid = 1 AND ts_utc >= unixepoch() - 900 ORDER BY ts_utc ASC;",
+          "refId": "A"
+        }
+      ],
+      "title": "Công suất tức thời 15 phút gần nhất (W)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 12 },
+      "id": 101,
+      "title": "2. Dự báo phụ tải 24h (96 bước x 15 phút)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "decimals": 1 }
+      },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 13 },
+      "id": 6,
+      "targets": [
+        {
+          "queryText": "SELECT window_start_utc * 1000 AS time, avg_power_w AS \"Thực tế (15p)\" FROM telemetry_15min WHERE coverage_ratio >= 0.80 AND window_start_utc >= unixepoch() - 86400 ORDER BY window_start_utc ASC;",
+          "queryType": "timeSeries",
+          "rawQueryText": "SELECT window_start_utc * 1000 AS time, avg_power_w AS \"Thực tế (15p)\" FROM telemetry_15min WHERE coverage_ratio >= 0.80 AND window_start_utc >= unixepoch() - 86400 ORDER BY window_start_utc ASC;",
+          "refId": "A"
+        },
+        {
+          "queryText": "SELECT target_ts_utc * 1000 AS time, predicted_power_w AS \"Dự báo XGBoost\" FROM forecast_results WHERE model_name = 'xgboost' AND run_id = (SELECT MAX(run_id) FROM forecast_results WHERE model_name = 'xgboost') ORDER BY target_ts_utc ASC;",
+          "queryType": "timeSeries",
+          "rawQueryText": "SELECT target_ts_utc * 1000 AS time, predicted_power_w AS \"Dự báo XGBoost\" FROM forecast_results WHERE model_name = 'xgboost' AND run_id = (SELECT MAX(run_id) FROM forecast_results WHERE model_name = 'xgboost') ORDER BY target_ts_utc ASC;",
+          "refId": "B"
+        }
+      ],
+      "title": "Đối chiếu Công suất Thực tế vs. Dự báo 24h (XGBoost)",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 21 },
+      "id": 102,
+      "title": "3. Trạng thái Rơ-le & Độ tin cậy liên kết",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "options": { "0": { "color": "red", "text": "NGẮT (OFF)" }, "1": { "color": "green", "text": "ĐÓNG (ON)" } }, "type": "value" }
+          ]
+        }
+      },
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 22 },
+      "id": 7,
+      "targets": [
+        {
+          "queryText": "SELECT COALESCE(relay_state, 0) AS \"Trạng thái Rơ-le\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "queryType": "table",
+          "rawQueryText": "SELECT COALESCE(relay_state, 0) AS \"Trạng thái Rơ-le\" FROM telemetry_raw WHERE is_valid = 1 ORDER BY ts_utc DESC LIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Trạng thái Rơ-le hiện tại",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "decimals": 1 }
+      },
+      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 22 },
+      "id": 8,
+      "targets": [
+        {
+          "queryText": "SELECT ROUND(100.0 * SUM(CASE WHEN verified = 1 THEN 1 ELSE 0 END) / MAX(1, COUNT(*)), 2) AS \"Tỷ lệ khớp (%)\" FROM events WHERE kind = 'relay_cmd' AND verified IS NOT NULL;",
+          "queryType": "table",
+          "rawQueryText": "SELECT ROUND(100.0 * SUM(CASE WHEN verified = 1 THEN 1 ELSE 0 END) / MAX(1, COUNT(*)), 2) AS \"Tỷ lệ khớp (%)\" FROM events WHERE kind = 'relay_cmd' AND verified IS NOT NULL;",
+          "refId": "A"
+        }
+      ],
+      "title": "Tỷ lệ khớp tiếp điểm độc lập (%)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "decimals": 2 }
+      },
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 22 },
+      "id": 9,
+      "targets": [
+        {
+          "queryText": "SELECT coverage_ratio AS \"Độ phủ mẫu 15p\" FROM telemetry_15min ORDER BY window_start_utc DESC LIMIT 1;",
+          "queryType": "table",
+          "rawQueryText": "SELECT coverage_ratio AS \"Độ phủ mẫu 15p\" FROM telemetry_15min ORDER BY window_start_utc DESC LIMIT 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Tỷ lệ đầy đủ dữ liệu (coverage_ratio)",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 26 },
+      "id": 103,
+      "title": "4. Nhật ký Cảnh báo & Sự kiện (Alerts)",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "frser-sqlite-datasource", "uid": "KLTN_Energy_SQLite" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 27 },
+      "id": 10,
+      "targets": [
+        {
+          "queryText": "SELECT datetime(detected_at, 'unixepoch', '+7 hours') AS \"Thời gian (UTC+7)\", device_id AS \"Thiết bị\", kind AS \"Loại sự kiện\", value AS \"Giá trị\", threshold AS \"Ngưỡng\", COALESCE(commanded_state, '-') AS \"Lệnh\", COALESCE(verified_contact_state, CASE WHEN verified = 1 THEN 'MATCH' WHEN verified = 0 THEN 'MISMATCH' ELSE 'PENDING' END) AS \"Tiếp điểm\", COALESCE(note, '') AS \"Ghi chú\" FROM events ORDER BY detected_at DESC LIMIT 50;",
+          "queryType": "table",
+          "rawQueryText": "SELECT datetime(detected_at, 'unixepoch', '+7 hours') AS \"Thời gian (UTC+7)\", device_id AS \"Thiết bị\", kind AS \"Loại sự kiện\", value AS \"Giá trị\", threshold AS \"Ngưỡng\", COALESCE(commanded_state, '-') AS \"Lệnh\", COALESCE(verified_contact_state, CASE WHEN verified = 1 THEN 'MATCH' WHEN verified = 0 THEN 'MISMATCH' ELSE 'PENDING' END) AS \"Tiếp điểm\", COALESCE(note, '') AS \"Ghi chú\" FROM events ORDER BY detected_at DESC LIMIT 50;",
+          "refId": "A"
+        }
+      ],
+      "title": "Nhật ký Cảnh báo & Xác nhận tiếp điểm Rơ-le",
+      "type": "table"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["kltn", "iot", "smart-energy", "sqlite"],
+  "templating": { "list": [] },
+  "time": { "from": "now-24h", "to": "now" },
+  "timepicker": {},
+  "timezone": "Asia/Ho_Chi_Minh",
+  "title": "KLTN Smart Energy Monitoring Dashboard",
+  "uid": "kltn-smart-energy-v1",
+  "version": 1
+}

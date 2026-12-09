@@ -1,4 +1,4 @@
-# Script khởi động toàn bộ dịch vụ backend hệ thống giám sát điện năng
+﻿# Script khởi động toàn bộ dịch vụ backend hệ thống giám sát điện năng
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $ScriptDir
 
@@ -37,6 +37,10 @@ if ($mosqProc -or ($mosqSvc -and $mosqSvc.Status -eq 'Running')) {
     }
 }
 
+# 2.5. Chạy migration cập nhật Grafana VIEWs & WAL mode
+Write-Host "🛠️  Đang kiểm tra và cập nhật SQLite VIEWs cho Grafana..." -ForegroundColor Yellow
+& "$PythonExe" migrate_grafana_views.py
+
 # 3. Khởi chạy Ingest Pipeline (cửa sổ riêng)
 Write-Host "🚀 Đang mở cửa sổ Ingest Pipeline..." -ForegroundColor Yellow
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$ScriptDir'; . .\set_env.ps1; Write-Host '--- INGEST PIPELINE ---' -ForegroundColor Green; & '$PythonExe' ingest.py" -WindowStyle Normal
@@ -48,6 +52,26 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$Sc
 # 5. Khởi chạy FastAPI Web Service (cửa sổ riêng)
 Write-Host "🌐 Đang mở cửa sổ FastAPI Server (cổng 8000)..." -ForegroundColor Yellow
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$ScriptDir'; . .\set_env.ps1; Write-Host '--- FASTAPI REST & WEBSOCKET ---' -ForegroundColor Magenta; & '$PythonExe' -m uvicorn api:app --host 0.0.0.0 --port 8000 --reload" -WindowStyle Normal
+
+# 6. Kiểm tra và khởi chạy Grafana Server (nếu đã cài đặt trên Windows)
+$GrafanaProc = Get-Process grafana-server -ErrorAction SilentlyContinue
+$GrafanaSvc = Get-Service Grafana -ErrorAction SilentlyContinue
+if ($GrafanaProc -or ($GrafanaSvc -and $GrafanaSvc.Status -eq 'Running')) {
+    Write-Host "✅ Grafana Server đang chạy (http://localhost:3000)." -ForegroundColor Green
+} else {
+    $GrafanaCmd = Get-Command grafana-server.exe -ErrorAction SilentlyContinue
+    $GrafanaBin = if ($GrafanaCmd) { $GrafanaCmd.Source } elseif (Test-Path "C:\Program Files\GrafanaLabs\grafana\bin\grafana-server.exe") { "C:\Program Files\GrafanaLabs\grafana\bin\grafana-server.exe" } else { $null }
+    if ($GrafanaBin -and (Test-Path $GrafanaBin)) {
+        $GrafanaHome = Split-Path -Parent (Split-Path -Parent $GrafanaBin)
+        $ProvPath = "D:/Study/KLTN/App/energy-system/grafana/provisioning"
+        $env:GF_SECURITY_ALLOW_EMBEDDING = "true"
+        $env:GF_AUTH_ANONYMOUS_ENABLED = "true"
+        Write-Host "📊 Đang khởi chạy Grafana Server (http://localhost:3000)..." -ForegroundColor Yellow
+        Start-Process -FilePath $GrafanaBin -ArgumentList "--homepath `"$GrafanaHome`" --config `"$GrafanaHome\conf\defaults.ini`" cfg:default.paths.provisioning=`"$ProvPath`"" -WindowStyle Minimized
+    } else {
+        Write-Host "ℹ️  Chưa phát hiện grafana-server.exe. Xem hướng dẫn tại energy-system/grafana/GRAFANA_SETUP.md" -ForegroundColor DarkGray
+    }
+}
 
 Write-Host "==========================================================" -ForegroundColor Green
 Write-Host "✅ Toàn bộ 3 tiến trình đã được khởi chạy thành công!" -ForegroundColor Green

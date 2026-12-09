@@ -1,4 +1,5 @@
 PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
 
 -- Bảng mẫu dữ liệu thô nhận từ MQTT Broker (giữ tối đa 30 ngày)
 CREATE TABLE IF NOT EXISTS raw_samples (
@@ -84,6 +85,66 @@ CREATE TABLE IF NOT EXISTS exp05_metrics_log (
     created_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_exp05_record_id ON exp05_metrics_log(record_id);
+
+-- Bảng audit log nghiệm thu MT6 / EXP-05
+CREATE TABLE IF NOT EXISTS exp05_audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT,
+    event_type TEXT,
+    t_condition_detected_utc INTEGER,
+    t_database_commit_utc INTEGER,
+    target_relay_state TEXT,
+    independent_contact_state TEXT,
+    is_matched INTEGER,
+    refresh_interval_ms INTEGER
+);
+CREATE INDEX IF NOT EXISTS ix_exp05_audit_event_id ON exp05_audit_log(event_id);
+
+-- ==============================================================================
+-- GRAFANA COMPATIBILITY VIEWS (TƯƠNG THÍCH ĐỀ CƯƠNG KLTN)
+-- ==============================================================================
+
+CREATE VIEW IF NOT EXISTS telemetry_raw AS
+SELECT
+    rowid AS id,
+    device_id,
+    ts AS ts_utc,
+    v AS voltage,
+    i AS current,
+    p AS power,
+    e AS energy,
+    f AS frequency,
+    pf,
+    relay_state,
+    CASE WHEN flag = 0 THEN 1 ELSE 0 END AS is_valid
+FROM clean_samples;
+
+CREATE VIEW IF NOT EXISTS telemetry_15min AS
+SELECT
+    slot AS window_start_utc,
+    device_id,
+    p_avg AS avg_power_w,
+    ROUND((p_avg * 0.25) / 1000.0, 4) AS energy_kwh,
+    n_samples AS sample_count,
+    completeness AS coverage_ratio
+FROM agg_15min;
+
+CREATE VIEW IF NOT EXISTS forecast_results AS
+SELECT
+    made_at AS run_id,
+    slot AS target_ts_utc,
+    p_hat AS predicted_power_w,
+    model AS model_name
+FROM forecasts;
+
+CREATE VIEW IF NOT EXISTS ingest_stats AS
+SELECT
+    rowid AS id,
+    device_id,
+    ts AS ts_utc,
+    kind,
+    value
+FROM link_stats;
 
 -- Bảng ghi nhận sự kiện cảnh báo và lệnh điều khiển rơ-le
 CREATE TABLE IF NOT EXISTS events (

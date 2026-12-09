@@ -8,6 +8,8 @@ import {
   StyleSheet,
   Platform,
   useWindowDimensions,
+  Linking,
+  Alert,
 } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -135,6 +137,28 @@ export default function Settings() {
     reconnect();
     setSavedAlert(true);
     setTimeout(() => setSavedAlert(false), 3000);
+  };
+
+  const openGrafana = async () => {
+    const clean = (server || DEFAULT_SERVER).trim().replace(/\/+$/, "");
+    const base3000 = clean.replace(/:\d+$/, ":3000");
+    const finalBase = base3000.includes(":3000") ? base3000 : `${base3000}:3000`;
+    const url = `${finalBase}/d/kltn-smart-energy-v1?kiosk`;
+
+    try {
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else {
+        const supported = await Linking.canOpenURL(url);
+        if (supported) {
+          await Linking.openURL(url);
+        } else {
+          Alert.alert("Lỗi", `Không thể mở đường dẫn Grafana: ${url}`);
+        }
+      }
+    } catch {
+      Alert.alert("Lỗi", `Không thể mở Grafana tại ${url}`);
+    }
   };
 
   const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
@@ -314,6 +338,18 @@ export default function Settings() {
             onPress={save}
           >
             <Text style={styles.saveBtnText}>Lưu cài đặt máy chủ</Text>
+          </Pressable>
+
+          <Pressable
+            style={[
+              styles.logoutBtn,
+              { borderColor: colors.accent, backgroundColor: colors.surfaceSubtle, marginTop: 8 },
+            ]}
+            onPress={openGrafana}
+          >
+            <Text style={[styles.logoutBtnText, { color: colors.accent }]}>
+              Mở Grafana Dashboard (:3000)
+            </Text>
           </Pressable>
         </FuturisticCard>
 
