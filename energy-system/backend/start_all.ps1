@@ -1,4 +1,4 @@
-﻿# Script khởi động toàn bộ dịch vụ backend hệ thống giám sát điện năng
+# Script khởi động toàn bộ dịch vụ backend hệ thống giám sát điện năng
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $ScriptDir
 
@@ -67,7 +67,7 @@ if ($GrafanaProc -or ($GrafanaSvc -and $GrafanaSvc.Status -eq 'Running')) {
         $env:GF_SECURITY_ALLOW_EMBEDDING = "true"
         $env:GF_AUTH_ANONYMOUS_ENABLED = "true"
         Write-Host "📊 Đang khởi chạy Grafana Server (http://localhost:3000)..." -ForegroundColor Yellow
-        Start-Process -FilePath $GrafanaBin -ArgumentList "--homepath `"$GrafanaHome`" --config `"$GrafanaHome\conf\defaults.ini`" cfg:default.paths.provisioning=`"$ProvPath`"" -WindowStyle Minimized
+        Start-Process -FilePath $GrafanaBin -ArgumentList "--homepath `"$GrafanaHome`" --config `"$GrafanaHome\conf\defaults.ini`" cfg:default.paths.provisioning=`"$ProvPath`" cfg:default.security.allow_embedding=true cfg:default.auth.anonymous.enabled=true" -WindowStyle Minimized
     } else {
         Write-Host "ℹ️  Chưa phát hiện grafana-server.exe. Xem hướng dẫn tại energy-system/grafana/GRAFANA_SETUP.md" -ForegroundColor DarkGray
     }
