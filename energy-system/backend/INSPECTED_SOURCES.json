@@ -1,0 +1,59 @@
+{
+  "repository": "https://github.com/vinh7224/KLTN_App",
+  "inspected_files": [
+    {
+      "path": "energy-system/backend/aggregate.py",
+      "blob_sha": "38cd33cfb7a0b69f0d87fa0bdbd48fb3feb5aaf2",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/main/energy-system/backend/aggregate.py"
+    },
+    {
+      "path": "energy-system/backend/db/schema.sql",
+      "blob_sha": "3d894d1eaeacd09227cf76850747f7d3c6a232a6",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/main/energy-system/backend/db/schema.sql"
+    },
+    {
+      "path": "energy-system/backend/common.py",
+      "blob_sha": "b0b3021aa0b208efb4117b15c48b64c9c7d082cd",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/main/energy-system/backend/common.py"
+    },
+    {
+      "path": "energy-system/backend/api.py",
+      "blob_sha": "21f4ed44a755d54f73907c989614b93f877de114",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/main/energy-system/backend/api.py"
+    },
+    {
+      "path": "energy-system/backend/forecast.py",
+      "blob_sha": "444c6b420a5f3b6c444a026747c974e393479e7d",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/main/energy-system/backend/forecast.py"
+    },
+    {
+      "path": "energy-system/backend/scheduler.py",
+      "blob_sha": "c246d91ae72174eb18ee2ef276c1eb6cf4800f81",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/main/energy-system/backend/scheduler.py"
+    },
+    {
+      "path": "energy-system/backend/migrate_grafana_views.py",
+      "blob_sha": "a0039fab5badf4ebeb89b7183a185a00097ff3c0",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/main/energy-system/backend/migrate_grafana_views.py"
+    }
+  ],
+  "phase3_source": {
+    "library_file_id": "libfile_e1a812b4d0288191ad0b18fe7ab3b625",
+    "current_version_number": 1,
+    "sha256": "27f25c8989df6472bb670b7592dfd3c06f64dda610958a1033460ff3e67cd4cb"
+  },
+  "phase4_package": {
+    "library_file_id": "libfile_25e7ecb371508191a9fc843d175e8951",
+    "sha256": "b3861926b0914048f8dc92983889edfe3ac52da795413aa2f8b671150b59480a"
+  },
+  "notes": [
+    "Only new Phase5 files are distributed. Existing project/helper files are reused.",
+    "No GitHub commit, production database migration, or user Windows execution was performed.",
+    "Current aggregate_v5 behavior is defined in README_PHASE5_VI.md."
+  ],
+  "primary_docs": [
+    "https://www.sqlite.org/lang_upsert.html",
+    "https://www.sqlite.org/lang_datefunc.html",
+    "https://docs.python.org/3/library/sqlite3.html"
+  ]
+}

@@ -1,0 +1,41 @@
+LOCAL VALIDATION ONLY; Windows user acceptance is pending.
+Python: 3.12.16
+SQLite: 3.53.1
+Source: current project common.py/db/schema.sql and saved Phase3 pipeline.
+
+test_719_rejected_and_720_accepted (test_aggregate_v5.AggregationTest.test_719_rejected_and_720_accepted) ... ok
+test_active_caller_transaction_is_not_committed (test_aggregate_v5.AggregationTest.test_active_caller_transaction_is_not_committed) ... ok
+test_bad_flags_power_and_keys_do_not_become_zero_samples (test_aggregate_v5.AggregationTest.test_bad_flags_power_and_keys_do_not_become_zero_samples) ... ok
+test_device_filter_keeps_other_device_untouched (test_aggregate_v5.AggregationTest.test_device_filter_keeps_other_device_untouched) ... ok
+test_empty_interior_slot_is_reported_without_imputation (test_aggregate_v5.AggregationTest.test_empty_interior_slot_is_reported_without_imputation) ... ok
+test_full_slot_constant_and_zero_power (test_aggregate_v5.AggregationTest.test_full_slot_constant_and_zero_power) ... ok
+test_injected_failure_rolls_back_all_slots_and_quality (test_aggregate_v5.AggregationTest.test_injected_failure_rolls_back_all_slots_and_quality) ... ok
+test_install_is_additive_and_repeatable (test_aggregate_v5.AggregationTest.test_install_is_additive_and_repeatable) ... ok
+test_invalid_timestamp_or_device_is_unassigned (test_aggregate_v5.AggregationTest.test_invalid_timestamp_or_device_is_unassigned) ... ok
+test_legacy_contracts_source_and_input_preservation (test_aggregate_v5.AggregationTest.test_legacy_contracts_source_and_input_preservation) ... ok
+test_mixed_source_for_same_device_refused_even_outside_selected_range (test_aggregate_v5.AggregationTest.test_mixed_source_for_same_device_refused_even_outside_selected_range) ... ok
+test_partial_power_and_energy_have_distinct_meanings (test_aggregate_v5.AggregationTest.test_partial_power_and_energy_have_distinct_meanings) ... ok
+test_phase3_late_message_promotes_old_slot_and_rerun_is_idempotent (test_aggregate_v5.AggregationTest.test_phase3_late_message_promotes_old_slot_and_rerun_is_idempotent) ... ok
+test_quality_demotion_removes_only_target_aggregate (test_aggregate_v5.AggregationTest.test_quality_demotion_removes_only_target_aggregate) ... ok
+test_removed_entire_history_requires_range_and_demotes_with_saved_source (test_aggregate_v5.AggregationTest.test_removed_entire_history_requires_range_and_demotes_with_saved_source) ... ok
+test_same_second_equal_values_and_conflicting_boot (test_aggregate_v5.AggregationTest.test_same_second_equal_values_and_conflicting_boot) ... ok
+test_unknown_device_refused_and_explicit_range_includes_quality_only_device (test_aggregate_v5.AggregationTest.test_unknown_device_refused_and_explicit_range_includes_quality_only_device) ... ok
+test_utc_boundary_open_slot_and_grace_period (test_aggregate_v5.AggregationTest.test_utc_boundary_open_slot_and_grace_period) ... ok
+test_changed_trial_input_is_detected (test_phase5_workflow.Phase5WorkflowTest.test_changed_trial_input_is_detected) ... ok
+test_epoch_parser_requires_timezone_and_whole_seconds (test_phase5_workflow.Phase5WorkflowTest.test_epoch_parser_requires_timezone_and_whole_seconds) ... ok
+test_existing_workspace_and_unmanaged_database_are_refused (test_phase5_workflow.Phase5WorkflowTest.test_existing_workspace_and_unmanaged_database_are_refused) ... ok
+test_prepare_run_report_preserves_source_and_input (test_phase5_workflow.Phase5WorkflowTest.test_prepare_run_report_preserves_source_and_input) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.416s
+
+OK
+
+REPEATED ALIGNED DEMO ON FINAL CORE
+AS OF UTC: 2026-12-11T02:00:35Z
+CLOSE GRACE SECONDS: 30
+RANGE MODE: observed history
+SUMMARY: {"accepted_slots": 5, "as_of": 1796954435, "changed_rows": 0, "closed_before": 1796954400, "device_ranges": {"esp32_sim_phase5_demo": {"end": 1796954400, "slots": 8, "start": 1796947200}}, "empty_slots": 1, "grace_seconds": 30, "insufficient_slots": 2, "processed_slots": 8, "source_summary": {"esp32_sim_phase5_demo": "simulation"}, "unassigned_rows": 0}
+RESULT: PHASE5 AGGREGATION PASSED
+
+Full synthetic demo previously passed in this same environment: 5764 input rows; 8 closed slots; 5 accepted, 2 insufficient, 1 empty; open slot excluded. This is software-generated fixture evidence, not hardware/MQTT measurement.
