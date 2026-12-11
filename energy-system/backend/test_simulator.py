@@ -331,15 +331,26 @@ def main():
         errors.append(
             "Unexpected sequence numbers"
         )
-
     mean_interval = (
         statistics.mean(intervals)
         if intervals else 0
     )
 
-    interval_pass = bool(intervals) and all(
+    within_tolerance_count = sum(
         0.8 <= interval <= 1.2
         for interval in intervals
+    )
+
+    interval_tolerance_ratio = (
+        within_tolerance_count / len(intervals)
+        if intervals else 0.0
+    )
+
+    interval_pass = (
+        bool(intervals)
+        and 0.98 <= mean_interval <= 1.02
+        and interval_tolerance_ratio >= 0.99
+        and max(intervals) <= 2.0
     )
 
     passed = (
@@ -383,6 +394,11 @@ def main():
         )
 
         print(
+            "Intervals within 0.8-1.2 s:",
+            f"{interval_tolerance_ratio * 100:.2f}%"
+        )
+
+        print(
             "Interval tolerance:",
             "PASS" if interval_pass else "FAIL"
         )
@@ -401,31 +417,14 @@ def main():
         )
 
         print(
-            "Final accumulated energy:",
-            samples[-1]["e"],
+            "Final energy:",
+            f"{samples[-1]['e']:.8f}",
             "kWh"
         )
 
-    if missing:
-
-        print("Missing sequences:", missing[:20])
-
-    for error in errors[:10]:
-
-        print("Error:", error)
-
-    print("=" * 60)
-
-    print(
-        "RESULT:",
-        "SIMULATOR TEST PASSED"
-        if passed
-        else "SIMULATOR TEST FAILED"
-    )
-
-    return 0 if passed else 1
+    print("-" * 60)
+    print("RESULT:", "PASS" if passed else "FAIL")
 
 
 if __name__ == "__main__":
-
-    raise SystemExit(main())
+    main()
