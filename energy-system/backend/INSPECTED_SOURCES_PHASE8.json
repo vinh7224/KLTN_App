@@ -1,0 +1,191 @@
+{
+  "repository": "vinh7224/KLTN_App",
+  "ref": "6ec8064d0a158b7dbcba982b251d7cc8ef2138f1",
+  "scope": "Phase8 integration; original project source inspected read-only",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "sha": "403318ba558c780b9b57c065aa3aa025a9704d5d",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/AGENTS.md"
+    },
+    {
+      "path": "PRODUCT.md",
+      "sha": "108a073b43d0e25bd1efb6a011291f9f81dc921a",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/PRODUCT.md"
+    },
+    {
+      "path": "energy-system/backend/common.py",
+      "sha": "b0b3021aa0b208efb4117b15c48b64c9c7d082cd",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/common.py"
+    },
+    {
+      "path": "energy-system/backend/db/schema.sql",
+      "sha": "3d894d1eaeacd09227cf76850747f7d3c6a232a6",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/db/schema.sql"
+    },
+    {
+      "path": "energy-system/backend/api.py",
+      "sha": "21f4ed44a755d54f73907c989614b93f877de114",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/api.py"
+    },
+    {
+      "path": "energy-system/backend/ingest.py",
+      "sha": "4c8c80daf6ad17c8e52934cffcdf27d015eb5743",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/ingest.py"
+    },
+    {
+      "path": "energy-system/backend/ingest_v3.py",
+      "sha": "cb780d2e06eccc2d281b5aa4eb3e127ab86d374c",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/ingest_v3.py"
+    },
+    {
+      "path": "energy-system/backend/pipeline_v3.py",
+      "sha": "06918ec956f6bd8125cad56440dbb6855055fc46",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/pipeline_v3.py"
+    },
+    {
+      "path": "energy-system/backend/aggregate_v5.py",
+      "sha": "0de683dd23298fba3b43b2b924cce0e5a1afe7d8",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/aggregate_v5.py"
+    },
+    {
+      "path": "energy-system/backend/phase5.py",
+      "sha": "6c2dfae0365ea15356307d3ca405dceca82965b8",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/phase5.py"
+    },
+    {
+      "path": "energy-system/backend/db_phase4.py",
+      "sha": "7e6a9ca90c98acf8d278ac804e9a13fa6b18eaa2",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/db_phase4.py"
+    },
+    {
+      "path": "energy-system/backend/forecast.py",
+      "sha": "444c6b420a5f3b6c444a026747c974e393479e7d",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/forecast.py"
+    },
+    {
+      "path": "energy-system/backend/scheduler.py",
+      "sha": "c246d91ae72174eb18ee2ef276c1eb6cf4800f81",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/scheduler.py"
+    },
+    {
+      "path": "energy-system/backend/start_all.ps1",
+      "sha": "ca5f6a214ffc63cbafaef0ae8cbaa2ec9d2cc30f",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/start_all.ps1"
+    },
+    {
+      "path": "energy-system/backend/simulator_v2.py",
+      "sha": "e68a57a21c3c813f83d1bc01949ee9bb7910c4e3",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/simulator_v2.py"
+    },
+    {
+      "path": "energy-system/backend/migrate_grafana_views.py",
+      "sha": "a0039fab5badf4ebeb89b7183a185a00097ff3c0",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/migrate_grafana_views.py"
+    },
+    {
+      "path": "energy-system/backend/create_user.py",
+      "sha": "127a3e682f5d764e911628774eb019f31838e4c8",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/create_user.py"
+    },
+    {
+      "path": "energy-system/backend/test_pipeline_v3.py",
+      "sha": "568d457f6bac84c19d52e20f92bc287ee1102e54",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/test_pipeline_v3.py"
+    },
+    {
+      "path": "energy-system/backend/test_aggregate_v5.py",
+      "sha": "d754079d76beb0dad49497ac5e391e6a9a31aed6",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/test_aggregate_v5.py"
+    },
+    {
+      "path": "energy-system/backend/test_phase5_workflow.py",
+      "sha": "415001b94cbaf99ee9f3a2c5518940b9751daa47",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/test_phase5_workflow.py"
+    },
+    {
+      "path": "energy-system/backend/test_db_phase4.py",
+      "sha": "cdd1ce25b620c0a5f5e501a29b934e3d57cc964c",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/test_db_phase4.py"
+    },
+    {
+      "path": "energy-system/backend/requirements.txt",
+      "sha": "8bb383a0c1e7e8ce33627ce49ca91c32869e41b8",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/backend/requirements.txt"
+    },
+    {
+      "path": "energy-system/firmware/src/main.cpp",
+      "sha": "d813f0580b1a2989ca56a9aa2bb23a8f13679433",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/firmware/src/main.cpp"
+    },
+    {
+      "path": "energy-system/firmware/platformio.ini",
+      "sha": "fec928e6f234e6adb79e1da91ee26bea090d7eb5",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/firmware/platformio.ini"
+    },
+    {
+      "path": "energy-system/mosquitto/mosquitto.conf",
+      "sha": "d650cb8dfd1204d4cac65ff31f945ddf1a149b09",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/mosquitto/mosquitto.conf"
+    },
+    {
+      "path": "energy-system/mosquitto/acl",
+      "sha": "6d6e616bad156d07d6d1433e9ec856f46f2466aa",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/mosquitto/acl"
+    },
+    {
+      "path": "app/src/lib/api.ts",
+      "sha": "5a34e796582090f7fecae6ebbe48b2cf4a571d9c",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/app/src/lib/api.ts"
+    },
+    {
+      "path": "app/src/lib/auth.tsx",
+      "sha": "0c8dd42a8ec4d1b4fca879ec3945736c7b274971",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/app/src/lib/auth.tsx"
+    },
+    {
+      "path": "app/src/lib/monitor.tsx",
+      "sha": "9d726fd68951f25fda25ec94e29373f1700986cf",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/app/src/lib/monitor.tsx"
+    },
+    {
+      "path": "app/src/hooks/use-relay.ts",
+      "sha": "e2fe20b83056fe949a46515e4f13645f986d0704",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/app/src/hooks/use-relay.ts"
+    },
+    {
+      "path": "app/src/app/(tabs)/forecast.tsx",
+      "sha": "d821b062ff9d1eefa5ada2ce78d3e238441c2728",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/app/src/app/(tabs)/forecast.tsx"
+    },
+    {
+      "path": "app/src/app/(tabs)/history.tsx",
+      "sha": "bde878da36cb94fdfb032d44b1b3503c2a23e8e3",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/app/src/app/(tabs)/history.tsx"
+    },
+    {
+      "path": "app/src/app/(tabs)/settings.tsx",
+      "sha": "5b6b13cbf9a8359d1a9ff0ad319e6f74d21e6186",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/app/src/app/(tabs)/settings.tsx"
+    },
+    {
+      "path": "app/src/app/(tabs)/grafana.tsx",
+      "sha": "9a96e6a3718b704d288249610560b43cac544b80",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/app/src/app/(tabs)/grafana.tsx"
+    },
+    {
+      "path": "energy-system/grafana/dashboards/kltn_energy_dashboard.json",
+      "sha": "036a7580d9e310b8d1da669e661989bb94bcc1e2",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/grafana/dashboards/kltn_energy_dashboard.json"
+    },
+    {
+      "path": "energy-system/grafana/provisioning/datasources/sqlite.yaml",
+      "sha": "bec646d87b6bf57dc9af7fe688c5601204c09051",
+      "url": "https://github.com/vinh7224/KLTN_App/blob/6ec8064d0a158b7dbcba982b251d7cc8ef2138f1/energy-system/grafana/provisioning/datasources/sqlite.yaml"
+    }
+  ],
+  "phase7_library_source": {
+    "library_file_id": "libfile_ed76eaf330a88191a560315c96ee8960",
+    "fixed_test_library_file_id": "libfile_2fb34a2386988191b67c862efc6a628b"
+  }
+}
