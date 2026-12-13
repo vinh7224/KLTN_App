@@ -1,25 +1,29 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { View, Text, StyleSheet, Pressable, Platform, Linking, ActivityIndicator } from "react-native";
 import { WebView } from "react-native-webview";
-import { store } from "@/lib/storage";
 import { useAppTheme } from "@/lib/theme-context";
 import { SystemHeader } from "@/components/ui/system-header";
-import { DEFAULT_SERVER } from "@/utils/serverHistory";
+import { getPhase8GrafanaUrl } from "@/utils/grafanaPhase8";
 
 export default function GrafanaScreen() {
   const { colors, resolvedTheme } = useAppTheme();
   const [grafanaUrl, setGrafanaUrl] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(() => {
-    store.get("server").then((s) => {
-      const clean = (s || DEFAULT_SERVER).trim().replace(/\/+$/, "");
-      const base3000 = clean.replace(/:\d+$/, ":3000");
-      const finalBase = base3000.includes(":3000") ? base3000 : `${base3000}:3000`;
-      const themeParam = resolvedTheme === "light" ? "light" : "dark";
-      setGrafanaUrl(`${finalBase}/d/kltn-smart-energy-v1?kiosk&theme=${themeParam}`);
+  const [grafanaError, setGrafanaError] = useState<string | null>(null);
+
+  useFocusEffect(React.useCallback(() => {
+    let active = true;
+    setGrafanaUrl(null);
+    setGrafanaError(null);
+    getPhase8GrafanaUrl(resolvedTheme).then((url) => {
+      if (active) setGrafanaUrl(url);
+    }).catch((error: unknown) => {
+      if (active) setGrafanaError(error instanceof Error ? error.message : String(error));
     });
-  }, [resolvedTheme]);
+    return () => { active = false; };
+  }, [resolvedTheme, reloadKey]));
 
   const openExternal = () => {
     if (!grafanaUrl) return;
@@ -58,7 +62,16 @@ export default function GrafanaScreen() {
       </View>
 
       <View style={styles.viewerContainer}>
-        {!grafanaUrl ? (
+        {grafanaError ? (
+          <View style={styles.center}>
+            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+              {grafanaError}
+            </Text>
+            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+              Kiểm tra backend Phase 8, rồi bấm Làm mới.
+            </Text>
+          </View>
+        ) : !grafanaUrl ? (
           <View style={styles.center}>
             <ActivityIndicator size="small" color={colors.accent} />
           </View>

@@ -1,0 +1,24 @@
+SmartEnergy Studio v0.1.0 - local development verification
+Python 3.13.5; SQLite 3.46.1 (container runtime, NOT the user Windows runtime).
+
+python -m unittest discover -s tests -v
+7 tests passed in 3.729s:
+- test_aggregation_of_pipeline_samples
+- test_backup_and_readonly
+- test_demo_known_values
+- test_http_and_local_session
+- test_legacy_source_unverified
+- test_local_generator
+- test_production_write_refused
+
+Python py_compile: OK
+node --check web/ui.js: OK
+Static HTML IDs, JS references and Grafana JSON: OK
+Pipeline V3 and Aggregate V5: byte-identical to prior delivered source files.
+
+Limitations: Chromium navigation to loopback was blocked by administrator policy
+(ERR_BLOCKED_BY_ADMINISTRATOR); actual browser rendering and UI interactions
+remain to be tested on Windows. Paho is not installed in the build environment;
+MQTT broker connection is not tested in this package. Grafana runtime and GitHub
+publishing are not tested here. No physical measurements or ML forecasts produced.
+For deployment use SQLite runtime with WAL-reset fix; user reported 3.55.0.

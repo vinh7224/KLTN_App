@@ -24,6 +24,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingState } from "@/components/ui/loading-state";
 import { useAppTheme, ThemeMode } from "@/lib/theme-context";
 import { getServerHistory, saveServerToHistory, DEFAULT_SERVER } from "@/utils/serverHistory";
+import { getPhase8GrafanaUrl } from "@/utils/grafanaPhase8";
 
 interface LinkStats {
   recv: number;
@@ -140,24 +141,29 @@ export default function Settings() {
   };
 
   const openGrafana = async () => {
-    const clean = (server || DEFAULT_SERVER).trim().replace(/\/+$/, "");
-    const base3000 = clean.replace(/:\d+$/, ":3000");
-    const finalBase = base3000.includes(":3000") ? base3000 : `${base3000}:3000`;
-    const url = `${finalBase}/d/kltn-smart-energy-v1?kiosk`;
-
+    // Reserve a tab in the original click event, before awaiting /health.
+    // Otherwise some browsers block the new tab as an unsolicited popup.
+    let popup: Window | null = null;
     try {
       if (Platform.OS === "web" && typeof window !== "undefined") {
-        window.open(url, "_blank", "noopener,noreferrer");
-      } else {
-        const supported = await Linking.canOpenURL(url);
-        if (supported) {
-          await Linking.openURL(url);
-        } else {
-          Alert.alert("Lỗi", `Không thể mở đường dẫn Grafana: ${url}`);
-        }
+        popup = window.open("about:blank", "_blank");
+        if (!popup) throw new Error("Trình duyệt chặn cửa sổ mới. Hãy cho phép pop-up của App.");
+        popup.opener = null;
       }
-    } catch {
-      Alert.alert("Lỗi", `Không thể mở Grafana tại ${url}`);
+      const url = await getPhase8GrafanaUrl(resolvedTheme);
+      if (popup) {
+        popup.location.replace(url);
+      } else {
+        await Linking.openURL(url);
+      }
+    } catch (error: unknown) {
+      if (popup && !popup.closed) popup.close();
+      const message = error instanceof Error ? error.message : String(error);
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.alert(message);
+      } else {
+        Alert.alert("Không thể mở Grafana", message);
+      }
     }
   };
 

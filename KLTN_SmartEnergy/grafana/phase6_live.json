@@ -1,0 +1,702 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PHASE6_SQLITE",
+      "label": "SQLite Phase 6 - live",
+      "description": "Choose ONLY matching simulation datasource",
+      "type": "datasource",
+      "pluginId": "frser-sqlite-datasource",
+      "pluginName": "SQLite"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "datasource",
+      "id": "frser-sqlite-datasource",
+      "name": "SQLite",
+      "version": "4.0.6"
+    }
+  ],
+  "id": null,
+  "uid": "kltn-phase6-live",
+  "title": "KLTN Phase 6 | live | SIMULATION",
+  "tags": [
+    "KLTN",
+    "phase6",
+    "simulation"
+  ],
+  "timezone": "Asia/Ho_Chi_Minh",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "5s",
+  "time": {
+    "from": "now-5m",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "PHASE 6 | SIMULATION ONLY",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**LIVE MQTT SIMULATION - NOT HARDWARE MEASUREMENT**  \nDevice: `esp32_sim_01`. SQLite read-only. Timezone: Asia/Ho_Chi_Minh. Live refresh is polling, not a measurement of end-to-end latency. No relay commands."
+      }
+    },
+    {
+      "id": 2,
+      "title": "Điện áp - mẫu cuối trong khoảng",
+      "description": "Mẫu hợp lệ cuối trong time picker; e là bộ đếm, không phải tổng điện năng của khoảng chọn.",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "decimals": 1,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT v AS value FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "rawQueryText": "SELECT v AS value FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Dòng điện - mẫu cuối",
+      "description": "Mẫu hợp lệ cuối trong time picker; e là bộ đếm, không phải tổng điện năng của khoảng chọn.",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp",
+          "decimals": 3,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT i AS value FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "rawQueryText": "SELECT i AS value FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Công suất - mẫu cuối",
+      "description": "Mẫu hợp lệ cuối trong time picker; e là bộ đếm, không phải tổng điện năng của khoảng chọn.",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "decimals": 2,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT p AS value FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "rawQueryText": "SELECT p AS value FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Bộ đếm điện năng e - mẫu cuối",
+      "description": "Mẫu hợp lệ cuối trong time picker; e là bộ đếm, không phải tổng điện năng của khoảng chọn.",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 6,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT e AS value FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "rawQueryText": "SELECT e AS value FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Công suất 1 giây (W) - điểm quan sát",
+      "description": "Cùng giây cùng power tính một điểm; loại giây có xung đột power. Chỉ vẽ điểm, không nối qua khoảng thiếu.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "decimals": 2,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 0,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false,
+            "fillOpacity": 0
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT ts AS time, MIN(p) AS power_w FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 GROUP BY ts HAVING MIN(p)=MAX(p) ORDER BY ts",
+          "rawQueryText": "SELECT ts AS time, MIN(p) AS power_w FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 GROUP BY ts HAVING MIN(p)=MAX(p) ORDER BY ts",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Điện áp RMS (V)",
+      "description": "Giá trị trung bình các dòng hợp lệ cùng giây không xung đột power.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 6
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "decimals": 2,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 0,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false,
+            "fillOpacity": 0
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT ts AS time, AVG(v) AS voltage_v FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 GROUP BY ts HAVING MIN(p)=MAX(p) ORDER BY ts",
+          "rawQueryText": "SELECT ts AS time, AVG(v) AS voltage_v FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 GROUP BY ts HAVING MIN(p)=MAX(p) ORDER BY ts",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Dòng điện (A)",
+      "description": "",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 6
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp",
+          "decimals": 2,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 0,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false,
+            "fillOpacity": 0
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT ts AS time, AVG(i) AS current_a FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 GROUP BY ts HAVING MIN(p)=MAX(p) ORDER BY ts",
+          "rawQueryText": "SELECT ts AS time, AVG(i) AS current_a FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 GROUP BY ts HAVING MIN(p)=MAX(p) ORDER BY ts",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Mẫu cuối: timestamp, PF, tần số và relay",
+      "description": "Relay NULL = chưa biết; 0/1 là báo cáo của simulator, không xác nhận tiếp điểm vật lý.",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT datetime(ts,'unixepoch') || ' UTC' AS timestamp_utc, device_id, source, f AS frequency_hz, pf, relay_state FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "rawQueryText": "SELECT datetime(ts,'unixepoch') || ' UTC' AS timestamp_utc, device_id, source, f AS frequency_hz, pf, relay_state FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308 ORDER BY ts DESC, boot DESC, seq DESC LIMIT 1",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Mẫu hợp lệ trong khoảng chọn",
+      "description": "",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT COUNT(*) AS samples FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308",
+          "rawQueryText": "SELECT COUNT(*) AS samples FROM clean_samples WHERE device_id = 'esp32_sim_01' AND source = 'simulation' AND ts >= $__from / 1000.0 AND ts < $__to / 1000.0 AND flag = 0 AND typeof(p) IN ('integer','real') AND p >= 0 AND p <= 1.7976931348623157e308",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 11,
+      "title": "Tuổi mẫu mới nhất (giây)",
+      "description": "Chỉ số tuổi telemetry, không phải độ trễ MQTT/Grafana. Tăng sau khi dừng publisher.",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 26,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT unixepoch() - MAX(ts) AS age_s FROM clean_samples WHERE device_id='esp32_sim_01' AND source='simulation' AND flag=0",
+          "rawQueryText": "SELECT unixepoch() - MAX(ts) AS age_s FROM clean_samples WHERE device_id='esp32_sim_01' AND source='simulation' AND flag=0",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 12,
+      "title": "Trạng thái presence cuối cùng",
+      "description": "Presence của simulator; retained có thể là dữ liệu cũ, không thay cho tuổi mẫu.",
+      "type": "table",
+      "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT datetime(recv_ts,'unixepoch') || ' UTC' AS received_utc, payload AS presence FROM raw_samples WHERE topic='energy/diagnostics/phase2/esp32_sim_01/presence' ORDER BY id DESC LIMIT 1",
+          "rawQueryText": "SELECT datetime(recv_ts,'unixepoch') || ' UTC' AS received_utc, payload AS presence FROM raw_samples WHERE topic='energy/diagnostics/phase2/esp32_sim_01/presence' ORDER BY id DESC LIMIT 1",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 13,
+      "title": "Kết quả xử lý bản tin (rx_log)",
+      "description": "",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "${DS_PHASE6_SQLITE}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "${DS_PHASE6_SQLITE}"
+          },
+          "refId": "A",
+          "queryText": "SELECT outcome, detail, COUNT(*) AS messages FROM rx_log WHERE device_id='esp32_sim_01' AND source='simulation' AND recv_ts >= $__from/1000.0 AND recv_ts < $__to/1000.0 GROUP BY outcome,detail ORDER BY outcome,detail",
+          "rawQueryText": "SELECT outcome, detail, COUNT(*) AS messages FROM rx_log WHERE device_id='esp32_sim_01' AND source='simulation' AND recv_ts >= $__from/1000.0 AND recv_ts < $__to/1000.0 GROUP BY outcome,detail ORDER BY outcome,detail",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    }
+  ]
+}
